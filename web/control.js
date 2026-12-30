@@ -25,10 +25,11 @@ async function start() {
     say(WAIT); $("go").textContent = "RUNNING"; $("skip").disabled = $("again").disabled = false;
   } catch (x) { $("go").disabled = false; say(x.message, true); }
 }
-function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, rpg: chatNow.rpg, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
+function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, rpg: $("rpg").checked ? chatNow.rpg : null, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
 const crowd = new EventSource("chat");
 crowd.onmessage = (e) => {
   const m = JSON.parse(e.data);
+  if (m.type === "rpgsound" && !$("rpg").checked) return;
   if (["effect", "dream", "scene", "rpgsound", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
   if (m.type === "back" && live) post({ type: "puppet", puppet: puppets.mario });
   if (m.type === "puppet" && live) { const p = m.puppet.who ? puppets[m.puppet.who] : m.puppet; post({ type: "puppet", puppet: p, user: m.user }); say(`${p.name}, sent by ${m.user}.`); }
@@ -43,6 +44,7 @@ crowd.onerror = () => { $("links").textContent = "Chat is not connected. Is Mic 
 $("go").onclick = start; $("skip").onclick = () => { say("Skipping to the glitch…"); post({ type: "skip" }); };
 $("again").onclick = () => { live = false; $("skip").disabled = false; post({ type: "boot", rom }); say(WAIT); };
 $("hear").onchange = () => { if (screen) screen.gain.gain.value = $("hear").checked ? 1.8 : 0; };
+$("rpg").checked = localStorage.getItem("rpg") !== "off"; $("rpg").onchange = () => { localStorage.setItem("rpg", $("rpg").checked ? "on" : "off"); toStage(); };
 $("music").onchange = () => post({ type: "music", on: $("music").checked });
 $("chaton").onclick = () => tell({ do: "on", value: !chatNow.on }); $("chatskip").onclick = () => tell({ do: "skip" }); $("calm").onclick = () => tell({ do: "calm" }); $("chatblock").onclick = () => tell({ do: "blockstage" });
 $("pardon").onclick = () => tell({ do: "pardon" });

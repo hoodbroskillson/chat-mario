@@ -27,7 +27,7 @@ export class Stage {
   }
   words(n) { // two lines of at most 28 letters: its line, then how to join in
     const t = n - this.line.at, all = this.line.text;
-    if (t > all.length * 4 + 200 && this.chat) return HINTS[Math.floor(n / 220) % HINTS.length];
+    if (t > all.length * 4 + 200 && this.chat) { const h = HINTS.filter(([a]) => !this.noRpg || !a.includes("RPG")); return h[Math.floor(n / 220) % h.length]; }
     const cut = all.length <= 28 ? all.length : Math.max(1, all.lastIndexOf(" ", 28)), shown = Math.max(0, (t >> 2) + 1), pad = (x, from) => x.slice(0, Math.max(0, shown - from)).padEnd(x.length);
     return [pad(all.slice(0, cut), 0), pad(all.slice(cut).trim().slice(0, 28), cut + 1)];
   }

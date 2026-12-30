@@ -43,7 +43,7 @@ const screen = await makeScreen($("screen"), audio, (i) => {
   put("in", i.live ? `CONTROLLER ${i.bytes.slice(8, 14).map((b) => hex(b, 2)).join(" ")}  ${(speed / 1000).toFixed(0)} KB/S  ${(i.sent / 1e6).toFixed(1)} MB` : "CONTROLLER INPUT ONLY. NO CHEATS.");
   const s = i.stats || {}; $("chaos").querySelector("b").style.width = `${s.chaos || 0}%`; $("chaos").classList.toggle("hot", !!s.storm || s.chaos > 75); $("chaos").querySelector("span").textContent = s.storm ? "MELTDOWN" : "CHAOS";
   for (const k of ["commands", "people", "rate", "melts", "drawn", "dreams"]) put(k, s[k] || 0); put("wins", `${s.wins || 0}-${s.losses || 0}`); put("best", Math.max(s.best || 0, i.bird || 0));
-  put("try", ""); $("try").replaceChildren("TYPE ", Object.assign(document.createElement("em"), { textContent: TRY[Math.floor(n / 240) % TRY.length] }));
+  put("try", ""); $("try").replaceChildren("TYPE ", Object.assign(document.createElement("em"), { textContent: (i.rpg ? TRY : TRY.slice(1))[Math.floor(n / 240) % (TRY.length - !i.rpg)] }));
   bars.forEach((b, k) => { const a = i.active?.[k]; b.style.visibility = a || (!k && !i.active?.length) ? "" : "hidden"; b.children[0].textContent = a ? a[0] : "REALITY"; b.querySelector("i b").style.width = `${a ? a[1] * 100 : 100}%`; });
   lines($("top"), s.top?.length ? s.top.map((t, k) => `${k + 1} ${t.user} ${t.points}`) : ["THIS COULD BE YOU"]);
   const party = i.rpg?.size && (i.rpg.show || n % 1200 > 800); put("second", party ? `PARTY OF ${i.rpg.size}, FLOOR ${i.rpg.floor}` : "JUST NOW");

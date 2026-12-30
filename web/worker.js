@@ -59,7 +59,7 @@ onmessage = async ({ data: d }) => {
   try {
     if (d.type === "boot") { rom = d.rom; await boot(); if (d.skip) moment ? resume() : skip = true; postMessage({ type: "ready" }); if (ready) postMessage({ type: "live" }); }
     if (d.type === "music") { music = d.on; if (feed) feed.band.on = d.on; }
-    if (d.type === "chat") { crowd = d; if (stage) { stage.chat = d.on; stage.vote = d.vote; stage.rpg = d.rpg; stage.stats = d.stats; best = Math.max(best, d.stats?.best || 0); stage.best = best; } }
+    if (d.type === "chat") { crowd = d; if (stage) { stage.chat = d.on; stage.vote = d.vote; stage.rpg = d.rpg; stage.noRpg = !d.rpg; stage.stats = d.stats; best = Math.max(best, d.stats?.best || 0); stage.best = best; } }
     if (!stage) return;
     if (d.type === "skip" && !ready) moment ? (resume(), postMessage({ type: "live" })) : skip = true;
     const did = (what) => { stage.score++; recent = [`${d.user} - ${what}`.toUpperCase(), ...recent].slice(0, 3); };
