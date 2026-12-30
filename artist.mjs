@@ -3,7 +3,7 @@ import { hooked } from "./filter.mjs";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, delimiter } from "node:path";
 const GUIDE = readFileSync(new URL("artist.txt", import.meta.url), "utf8");
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC)/.test(k)));
 const empty = join(tmpdir(), "mic-mario-artist"); mkdirSync(empty, { recursive: true }); // it works in an empty folder
@@ -14,8 +14,10 @@ function newest(dir, name, depth) {
   if (existsSync(dir)) walk(dir, depth);
   return best?.p;
 }
-const claude = process.env.MIC_CLAUDE || newest(join(process.env.APPDATA || "", "Claude", "claude-code"), "claude.exe", 2);
-const codex = process.env.MIC_CODEX || newest(join(process.env.LOCALAPPDATA || "", "OpenAI", "Codex", "bin"), "codex.exe", 1);
+const onPath = (name) => { for (const d of (process.env.PATH || "").split(delimiter)) for (const e of process.platform === "win32" ? [".exe"] : [""]) if (d && existsSync(join(d, name + e))) return join(d, name + e); };
+const claude = process.env.MIC_CLAUDE || newest(join(process.env.APPDATA || "", "Claude", "claude-code"), "claude.exe", 2) || onPath("claude");
+const codex = process.env.MIC_CODEX || newest(join(process.env.LOCALAPPDATA || "", "OpenAI", "Codex", "bin"), "codex.exe", 1) || onPath("codex");
+export const artists = [claude && "Claude Code", codex && "Codex"].filter(Boolean);
 // The wishes come from strangers, so the artist can only answer: no files, no commands, no web, no connected apps.
 const OFF = ["shell_tool", "unified_exec", "apps", "plugins", "multi_agent", "browser_use", "browser_use_external", "browser_use_full_cdp_access", "in_app_browser", "computer_use", "image_generation", "code_mode_host", "hooks", "goals", "view_image"];
 /** Codex reports each step. An answer that involved anything but thinking and writing is thrown away. */
@@ -81,7 +83,7 @@ export function cleanScene(text) {
   return { title: caps(j.title, 16) || "A SCENE", sprites, steps };
 }
 /** The hero is on the screen already, read from the cartridge, so the artist never has to draw it. */
-const hero = (t) => t.replace(/\b(?:super )?mario\b/gi, "the hero");
+const hero = (t) => t.replace(/\b(?:the )?(?:super )?mario\b/gi, "the hero");
 export const direct = (idea) => make(hero(idea), SCENE, cleanScene);
 export const draw = (wish) => make(wish, GUIDE, clean);
 export const imagine = (word) => make(hero(word), DREAM, cleanDream);

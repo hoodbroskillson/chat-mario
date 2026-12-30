@@ -5,11 +5,13 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { draw, imagine, direct, reply } from "./artist.mjs";
+import { draw, imagine, direct, reply, artists } from "./artist.mjs";
 import { watch } from "./streamlabs.mjs";
 import { Chat, listen } from "./chat.mjs";
 import { Log } from "./log.mjs";
-const PORT = +(process.env.PORT || 8795), HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`], ROM = process.env.MIC_ROM || fileURLToPath(new URL("../Super Mario Bros. (World).nes", import.meta.url));
+import { config, keep, channelName } from "./config.mjs";
+import { rom } from "./rom.mjs";
+const PORT = +(process.env.PORT || 8795), HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", ttf: "font/ttf", txt: "text/plain; charset=utf-8" };
 const viewers = new Set();
 let liveAt = 0; // when the glitch was last running
@@ -29,8 +31,8 @@ const server = createServer(async (req, res) => {
     const visit = req.method === "GET" && ["/", "/stage"].includes(path) && HOSTS.includes(req.headers.host) && req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document"; // opening a page in a tab is fine from anywhere
     if (!visit && !ours(req)) return send(403, "{}");
     if (path === "/chat" && req.method === "GET") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${JSON.stringify(chat.state())}\n\n`); pages.add(res); return void req.on("close", () => pages.delete(res)); }
-    if (path === "/chat" && req.method === "POST") { let b = ""; for await (const c of req) { b += c; if (b.length > 500) return send(413, "{}"); } chat.command(JSON.parse(b)); return send(200, "{}"); }
-    if (path === "/rom") return send(200, await readFile(ROM), "application/octet-stream");
+    if (path === "/chat" && req.method === "POST") { let b = ""; for await (const c of req) { b += c; if (b.length > 500) return send(413, "{}"); } const m = JSON.parse(b); if (m.do === "channel") { const n = channelName(m.value); if (!n) return send(400, JSON.stringify({ error: "That does not look like a Twitch channel name." })); keep({ twitch: n }); ears?.join(n); return send(200, "{}"); } chat.command(m); return send(200, "{}"); }
+    if (path === "/rom") return await rom().then((b) => send(200, b, "application/octet-stream"), (x) => send(404, JSON.stringify({ error: x.message })));
     const name = path === "/" ? "index.html" : path === "/stage" ? "stage.html" : path.slice(1);
     if (!/^[\w-]+\.[\w.-]+$/.test(name)) return send(404, "Not found", TYPES.txt);
     send(200, await (name === "cast.js" ? readFile(new URL("local/cast.js", import.meta.url)).catch(() => readFile(new URL("web/cast.js", import.meta.url))) : readFile(new URL(`web/${name}`, import.meta.url))), TYPES[name.split(".").pop()] || "application/octet-stream");
@@ -63,9 +65,10 @@ server.on("upgrade", (req, s) => { // just enough WebSocket: /out sends frames i
     }
   });
 });
-const page = () => { if (process.argv[2] === "open") spawn("cmd", ["/c", "start", "chrome", `http://localhost:${PORT}/`], { stdio: "ignore" }); };
+const page = () => { if (process.argv[2] !== "open") return; const u = `http://localhost:${PORT}/`, [c, a] = { win32: ["cmd", ["/c", "start", "chrome", u]], darwin: ["open", ["-a", "Google Chrome", u]] }[process.platform] || ["xdg-open", [u]]; spawn(c, a, { stdio: "ignore" }).on("error", () => console.log(`Open ${u} in Chrome.`)); };
 server.on("error", (x) => { if (x.code !== "EADDRINUSE") throw x; console.log("Mic Mario is already running."); page(); setTimeout(() => process.exit(), 500); });
 server.listen(PORT, "127.0.0.1", () => { page(); console.log(`Control page (Chrome): http://localhost:${PORT}\nStream page (OBS):     http://localhost:${PORT}/stage`); });
-if (!process.env.MIC_NO_CHAT) listen(chat);
+const ears = process.env.MIC_NO_CHAT ? null : listen(chat, config);
+console.log(artists.length ? `The artist is ${artists.join(" or ")}.` : "Neither Claude Code nor Codex was found, so chat cannot invent new things. The built-in commands and games work.");
 const leave = process.env.MIC_NO_STREAMLABS ? async () => {} : watch(() => viewers.size, (s) => { if (s !== streaming) log.add("stream", { status: s }); streaming = s; });
 let leaving = false; for (const how of ["SIGINT", "SIGHUP", "SIGTERM", "SIGBREAK"]) process.on(how, async () => { if (leaving) return; leaving = true; await leave(); process.exit(); });

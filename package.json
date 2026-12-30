@@ -1,0 +1,15 @@
+{
+  "name": "chat-mario",
+  "version": "1.0.0",
+  "description": "Twitch chat controls an unmodified Super Mario Bros. live through arbitrary code execution (emulated NES)",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "hoodbroskillson (https://x.com/LazyChillZone)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs open",
+    "test": "node filter-check.mjs && node chat-check.mjs",
+    "report": "node report.mjs"
+  }
+}

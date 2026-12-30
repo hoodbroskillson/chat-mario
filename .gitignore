@@ -8,3 +8,4 @@ node_modules/
 # characters and versions that stay on this PC
 local/
 old-voice-version/
+config.json

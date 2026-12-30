@@ -70,7 +70,7 @@ onmessage = async ({ data: d }) => {
     }
     if (d.type === "dream") { const x = d.dream; stage.dream = { d: x, at: stage.n }; for (const k of [x.body, x.camera, x.tint]) if (k) stage.do(k, d.user); if (x.big) stage.big = { text: x.big, until: stage.n + 90 }; if (x.say) stage.say(x.say); did(x.title); sent(x.title); play(x.sound); }
     if (d.type === "scene") { stage.play(d.scene, d.user); if (d.scene) { did(d.scene.title); sent(d.scene.title); } }
-    if (d.type === "nope") { stage.nope = { user: d.user, text: d.text, tip: d.tip, until: stage.n + 330 }; stage.big = { text: "NOPE", until: stage.n + 80 }; play("sad"); }
+    if (d.type === "nope") { stage.nope = { user: d.user, text: d.text, tip: d.tip, until: stage.n + 330 }; if (!d.soft) { stage.big = { text: "NOPE", until: stage.n + 80 }; play("sad"); } }
     if (d.type === "rpgsound") play({ level: "coin", boss: "power", lost: "sad" }[d.what]);
     if (d.type === "say") { stage.say(d.text); did(d.what); sent(d.what); play("bell"); }
     if (d.type === "slots") { stage.slots = { at: stage.n, reels: d.reels, win: d.win }; did("slots"); play("coin"); if (d.win) setTimeout(() => play("power"), 3000); }

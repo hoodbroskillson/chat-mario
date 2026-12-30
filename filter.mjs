@@ -17,9 +17,13 @@ const LOOKS = { а: "a", е: "e", о: "o", р: "p", с: "c", х: "x", у: "y", �
 export const plain = (t) => [...String(t).normalize("NFKD").toLowerCase().normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "")].map((c) => LOOKS[c] ?? c).join("");
 const leet = (t, one) => t.replace(/vv/g, "w").replace(/[01345678@$€!|(]/g, (c) => ({ 0: "o", 1: one, 3: "e", 4: "a", 5: "s", 6: "g", 7: "t", 8: "b", "@": "a", $: "s", "€": "e", "!": one, "|": one, "(": "c" }[c])).replace(/9/g, "g");
 const short = (w) => w.replace(/(.)\1+/g, "$1"), HATE = [...SOLID, ...INSIDE, ...[...EXACT].filter((w) => w.length > 3)].map(short), SHORT = { s: SOLID.map(short), i: INSIDE.map(short) };
+// Ordinary words and names that contain or equal something above.
+const HARMLESS = /\b(?:nigeri(?:a|ans?)|snigger(?:s|ed|ing)?|niggl(?:es?|ed|ing|y)|(?:fire|flame) retardants?|maine coons?|coon ?(?:dogs?|hounds?)|spic and span|chinks? in (?:the|his|her|my|your|their) armou?r|(?:david|loretta|kelly|jane|merrill|jennifer|ross) lynch|(?:robert|steve) reich)\b/g;
+/** Years, scores and other plain numbers are numbers, not letters: "in 1963" is no slur. Digits that sit between single letters or next to a mix of letters and digits still count as letters. */
+const numbers = (t) => { const w = t.split(/\s+/), odd = (x) => x !== undefined && (/^[^a-z0-9]*[a-z0-9][^a-z0-9]*$/.test(x) || (/[a-z]/.test(x) && /\d/.test(x) && !/^\W*\d+(?:s|st|nd|rd|th|k|am|pm|x)\W*$/.test(x))); return w.map((x, i) => /^\W*\d[\d.,:]*\d(?:s|st|nd|rd|th|k|am|pm|x)?\W*$/.test(x) && !odd(w[i - 1]) && !odd(w[i + 1]) ? " " : x).join(" "); };
 const turned = (s) => [...s].reverse().join("");
 function check(text, solidList, solidShort, exact, inside = [], insideShort = []) {
-  const base = plain(text).replace(/\bnigeri(?:a|ans?)\b/g, " "); // a country
+  const base = numbers(plain(text).replace(HARMLESS, " "));
   for (const t of [leet(base, "i"), leet(base, "l")]) {
     const words = t.split(/[^a-z]+/).filter(Boolean), solid = words.join(""), once = short(solid), single = words.filter((w) => w.length === 1).join("");
     if (solidList.some((w) => solid.includes(w)) || solidShort.some((w) => w.length > 4 && once.includes(w))) return true;
@@ -38,7 +42,7 @@ export function slur(text) {
   return false;
 }
 /** Slurs, hate symbols and hostility towards a group. Whoever sends this to the game is out. */
-export function hateful(text) { const s = plain(text).replace(/[^a-z0-9]+/g, " "); return slur(text) || (GROUP.test(s) && HOSTILE.test(s)); }
+export function hateful(text) { const s = plain(text).replace(/[^a-z0-9]+/g, " ").replace(/\b(?:african|asian|indian|chinese|mexican) (?:animals?|elephants?|tigers?|lions?|dragons?|food|restaurants?)\b/g, " "); return slur(text) || (GROUP.test(s) && HOSTILE.test(s)); }
 export const dirty = (text) => hateful(text) || check(text, RUDE_SOLID, RUDE_SOLID.map(short), RUDE);
 export const showable = (name) => { const n = plain(name).toUpperCase().replace(/[^A-Z0-9 -]/g, " ").replace(/\s+/g, " ").trim().slice(0, 16); return !n || dirty(name) || dirty(n) ? "A VIEWER" : n; };
 

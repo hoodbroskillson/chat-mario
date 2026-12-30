@@ -83,16 +83,17 @@ export const CAMERA = {
 
 /** The whole chat is one bird. Slow on purpose: viewers see the stream some seconds late. */
 export class Flappy {
-  constructor(n, best) { Object.assign(this, { start: n, y: 11, v: 0, pipes: [], score: 0, best: best || 0, lives: 3, safe: 240, dead: 0, went: 0, flaps: 0, last: "", who: new Map() }); }
+  constructor(n, best) { Object.assign(this, { start: n, y: 11, v: 0, pipes: [], score: 0, best: best || 0, lives: 3, idle: 0, safe: 240, dead: 0, went: 0, flaps: 0, last: "", who: new Map() }); }
   /** Each flap lifts the bird a little and it always sinks slowly, so late flaps still help. In a big chat one flap counts for less. */
   flap(user) { if (this.dead) return; this.flaps++; this.last = user; this.who.set(user, this.went); let busy = 0; for (const t of this.who.values()) if (this.went - t < 600) busy++; this.v -= 0.13 / Math.max(1, busy ** 0.8); }
   /** One frame. Returns a sound, or "end". */
   step() {
     if (this.dead) return ++this.dead > 300 ? "end" : null;
-    this.went++; if (this.safe) this.safe--;
-    this.v = Math.max(-0.16, this.v + (0.02 - this.v) * 0.05); this.y += this.v; let out = null;
+    if (!this.flaps) { this.y = 11 + Math.sin(++this.idle / 30); if (this.idle > 2700) this.dead = 1; return null; } // it waits up to 45 seconds for the first flap
+    this.went++; if (this.safe) this.safe--; let few = 0; for (const t of this.who.values()) if (this.went - t < 900) few++; const easy = few < 4; // slower for a small chat
+    this.v = Math.max(-0.16, this.v + ((easy ? 0.012 : 0.02) - this.v) * 0.05); this.y += this.v; let out = null;
     if (this.y < 5) { this.y = 5; this.v = 0; }
-    if (this.went % 14 === 0) { for (const p of this.pipes) { p.x--; if (p.x === 2) { this.score++; out = "coin"; } } this.pipes = this.pipes.filter((p) => p.x > -5); if (!this.pipes.length || this.pipes.at(-1).x < 17) this.pipes.push({ x: 33, gap: 5 + Math.floor(rnd(this.went + 3) * 7) }); }
+    if (this.went % (easy ? 19 : 14) === 0) { for (const p of this.pipes) { p.x--; if (p.x === 2) { this.score++; out = "coin"; } } this.pipes = this.pipes.filter((p) => p.x > -5); if (!this.pipes.length || this.pipes.at(-1).x < 17) this.pipes.push({ x: 33, gap: 5 + Math.floor(rnd(this.went + 3) * 7) }); }
     const hit = this.y > 19.5 || this.pipes.some((p) => p.x < 9 && p.x + 4 > 4 && (this.y + 0.6 < p.gap || this.y + 2.6 > p.gap + 10));
     if (this.y > 19.5) this.y = 19.5;
     if (hit && this.safe && this.y >= 19.5) this.v = -0.06;

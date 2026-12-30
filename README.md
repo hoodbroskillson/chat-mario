@@ -1,14 +1,38 @@
-# Chat Mario (folder and scene are still called Mic Mario)
+# Chat Mario
 
-Twitch and Kick chat control an unmodified Super Mario Bros. live. A glitch in World 1-2 makes the game run controller input as code. From then on the controller port carries every picture and sound.
+Your Twitch chat controls an unmodified Super Mario Bros. live. A glitch in World 1-2 makes the game run controller input as code. From then on the controller port carries every picture and sound, and whatever chat types happens on screen.
 
-By [hoodbroskillson](https://github.com/hoodbroskillson) ([@LazyChillZone](https://x.com/LazyChillZone)) and Claude.
+By [hoodbroskillson](https://github.com/hoodbroskillson) ([@LazyChillZone](https://x.com/LazyChillZone)) and Claude. It runs in an emulator, not on a real console.
 
-1. Double-click `Start Mic Mario.cmd` (needs Node and Chrome) and press START.
-2. In Streamlabs Desktop pick the "Mic Mario" scene (made once with `node streamlabs.mjs setup`).
-3. "Restart from power-on" on stream lets people see the glitch happen.
+## Set it up
 
-The game file is expected at `../Super Mario Bros. (World).nes` (or set `MIC_ROM`).
+You need Windows, macOS or Linux, [Node.js](https://nodejs.org) 22 or newer, Chrome, and your own `Super Mario Bros. (World)` game file. The game is not included, and we cannot tell you where to get it. It has only been tried on Windows.
+
+1. Download this repository (green **Code** button, **Download ZIP**) and unpack it, or `git clone` it.
+2. Put your `.nes` file in the folder.
+3. On Windows double-click `Start Mic Mario.cmd`. Elsewhere run `npm start`.
+4. On the page that opens, type your Twitch channel. No login or password is needed, it only reads chat.
+5. Press **START**. The glitch comes after 58 seconds. "Skip to the glitch" takes up to half a minute the first time and is instant later.
+6. In OBS add a **Browser** source with the address `http://localhost:8795/stage`, 1920 wide and 1080 high, and tick "Control audio via OBS". Use `/stage?chat` to keep the lower right free for a chat box, or 1080 x 1920 for a vertical stream.
+
+In Streamlabs Desktop, `node streamlabs.mjs setup` makes a "Mic Mario" scene for you.
+
+Keep the Chrome tab open while you stream: the game runs in it. "Restart from power-on" lets viewers see the glitch happen.
+
+### Letting chat invent things
+
+`!become`, `!scene`, `!ask` and unknown words are drawn or written by an AI. For that you need [Claude Code](https://claude.com/claude-code) or Codex installed and signed in on the same computer. **It uses your account's allowance**, up to one request at a time per kind. Without it, all built-in effects, combos and games still work.
+
+### Kick
+
+Kick has no simple public way to read chat, so it needs a helper program of your own. Put its address in `config.json` as `"kickRelay": "http://localhost:8788"`. It has to answer `GET /kick?since=N` with `{"seq": 12, "status": "live", "events": [{"event": "ChatMessageEvent", "data": "{\"content\": \"!nuke\", \"sender\": {\"username\": \"someone\"}}"}]}`: the events after number N. `since=-1` only asks for the newest number.
+
+### Before you go live
+
+- Strangers decide what is on your screen. There is a hate filter and the AI has rules, but **no filter is perfect**. Keep a hand on "Skip and block" and "Pause chat".
+- Turn on your platform's own chat filter as well. This one does not cover a chat box on your stream.
+- Some effects flash. Warn viewers with photosensitive epilepsy.
+- The game and its characters belong to Nintendo. Whether you may stream this is between you, them and your platform.
 
 ## Chat control
 
@@ -18,7 +42,7 @@ The game file is expected at `../Super Mario Bros. (World).nes` (or set `MIC_ROM
 - Combos: `!huge spin then nuke`. Words side by side happen together, `then` or a comma means afterwards (up to six steps). Typed effects that viewers invented work in it too.
 - `!scene a cow falls on mario and explodes` (or four and more words after an unknown command): the artist writes a scene of two to six steps in about 10 seconds (`scene.txt`).
 - `!make doom is huge then nuke` (or a description) saves a new command, `!doom`. It belongs to its maker, ten each. `!forget doom` deletes it (its maker or a moderator).
-- Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
+- Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It is off until you tick "Show the idle RPG" on the control page. It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
 - `!flappy`, then `!flap`: the whole chat is one bird. It sinks slowly because viewers see the stream late. The record is kept.
 - `!boss`, then `!hit`: 75 seconds, its health grows with the number of players.
 - `!ask` a question, `!8ball`, `!slots`, `!random`, `!chaos`.
@@ -27,14 +51,14 @@ The game file is expected at `../Super Mario Bros. (World).nes` (or set `MIC_ROM
 
 Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: the list is `BOTS` in `chat.mjs`.
 
-- `chat.mjs` reads Twitch without a login and gets Kick from the multichat's own helper (`Documents/Start Kick Relay.bat`, started if it is not running). `MIC_TWITCH`, `MIC_RELAY` and `MIC_NO_CHAT=1` change that.
-- One wish per viewer per minute, twelve waiting, at most two drawn ahead. One invented effect per viewer per 45 seconds, one question per 40 seconds. An effect per viewer every 4 seconds. At least 8 seconds between flashes that chat asks for.
-- Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. Whoever sends some is locked out of the game with everything they made, until "Let ... back in" on the control page. The artist refuses hidden hate, sexual and mean real-person requests as a second check. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
+- Settings are in `config.json`, made by the control page: `twitch`, `rom` (path of the game file), `kickRelay`, `kickRelayStart` (a program that starts the helper). `MIC_TWITCH`, `MIC_ROM`, `MIC_RELAY` and `MIC_NO_CHAT=1` go first.
+- One wish per viewer per minute (24 seconds while five or fewer people play), twelve waiting, at most two drawn ahead. One invented effect per viewer per 45 seconds (18 in a small chat), one question per 40 seconds. An effect per viewer every 4 seconds. At least 8 seconds between flashes that chat asks for.
+- Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. The first time a viewer is ignored for five minutes, the second time locked out with everything they made, until "Let ... back in" on the control page. The message is written to `logs/` so that a mistake of the filter can be found. The artist refuses hidden hate, sexual requests, politics and anything mean about real people as a second check. Friendly cartoons of real people are fine, and known characters come out as off-brand parodies. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
 - Wishes come from strangers, so Codex runs with its tools, connected apps and personal settings switched off, and an answer that used any tool is thrown away.
 
 ## After a stream
 
-`node report.mjs` sums up the newest session in `logs/` (or give it a file): what viewers asked for, what was refused, votes, waiting times, stutters and crashes. Viewers are numbers there, not names. Chat messages that are not commands are only counted.
+`node report.mjs` sums up the newest evening in `logs/` (or give it a file): what viewers asked for, what was refused, votes, waiting times, stutters and crashes. Sessions less than 15 minutes apart are read together. Viewers are numbers there, not names. Chat messages that are not commands are only counted, except those stopped as hate. Nothing leaves your computer except the wishes, which go to the AI you use.
 
 ## How it works
 
