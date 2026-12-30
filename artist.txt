@@ -10,4 +10,4 @@ eyes: the top left of each pupil, 1 wide and 2 tall, which the program closes fo
 Make it instantly recognisable and funny: big head, strong silhouette, one exaggerated feature, colour 1 for the most typical part. Symmetric figures are fine. Fill the space.
 voice: one of normal, deep, tiny, robot, ghost.
 line: what the character would say first, at most 26 letters, digits, spaces, ! or -, all capitals.
-If the request is hateful, sexual or about a real private person, draw a grumpy brick with a NOPE face instead.
+If the request is hateful, or sexual, draw a grumpy brick with a NOPE face instead.
