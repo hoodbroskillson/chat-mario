@@ -37,7 +37,7 @@ crowd.onmessage = (e) => {
   if (m.type === "puppet" && live) { const p = real(m.puppet); post({ type: "puppet", puppet: p, user: m.user }); say(m.user ? `${p.name}, sent by ${m.user}.` : `${p.name} is back.`); }
   if (m.type !== "chat") return;
   chatNow = m; if (document.activeElement !== $("channel")) $("channel").value = m.channel || ""; toStage(); $("rpg").textContent = `Idle RPG: ${m.rpgOn ? "ON" : "OFF"}`; $("rpg").setAttribute("aria-pressed", !!m.rpgOn); $("host").textContent = `Quiet-time fun: ${m.hostOn ? "ON" : "OFF"}`; $("host").setAttribute("aria-pressed", !!m.hostOn); $("chaton").textContent = m.on ? "Pause chat" : "Resume chat"; $("chatskip").disabled = $("chatblock").disabled = !m.stage; if (document.activeElement !== $("turn")) $("turn").value = m.turn;
-  $("links").textContent = Object.entries(m.status).map(([k, v]) => `${{ twitch: "Twitch", kick: "Kick" }[k]}: ${v}`).join(" · ") + (m.stage ? `. On stage: ${m.stage.name} from ${m.stage.user}` : "") + (m.note ? `. ${m.note}` : "");
+  $("links").textContent = Object.entries(m.status).map(([k, v]) => `${{ twitch: "Twitch", kick: "Kick" }[k]}: ${v}`).join(" · ") + (m.stage ? `. On stage: ${m.stage.name}${m.stage.user ? ` from ${m.stage.user}` : ""}` : "") + (m.note ? `. ${m.note}` : "");
   $("queue").replaceChildren(...m.queue.map((q) => { const li = document.createElement("li"), s = document.createElement("span"); s.textContent = `${q.name || q.ask}, from ${q.user} (${q.state})`; li.append(s, ...[["Remove", "drop"], ["Block", "block"]].map(([t, d]) => Object.assign(document.createElement("button"), { textContent: t, onclick: () => tell({ do: d, id: q.id }) }))); return li; }));
   $("pardon").hidden = !m.banned; $("pardon").textContent = `Let ${m.banned} blocked for hate back in`;
   $("none").hidden = m.queue.length > 0;
@@ -51,7 +51,7 @@ for (const b of document.querySelectorAll("[data-try]")) b.onclick = () => tell(
 /** The newest clips. Share opens a new post on X with the text written; the video is on the clipboard. You press Post. */
 let clipsNow = "";
 function showClips(m) {
-  $("autoclips").checked = m.auto; $("clip").textContent = m.saving ? "SAVING…" : "CLIP THAT!"; $("clipnote").textContent = m.note || (m.list.length ? "" : "No clips yet. Highlights appear here by themselves, or press the button.");
+  $("autoclips").checked = m.auto; $("clip").textContent = m.saving ? "SAVING…" : "CLIP THAT!"; $("clipnote").textContent = m.note || (m.recording ? "Recording the whole stream." : "") || (m.list.length ? "" : "No clips yet. Highlights appear here by themselves, or press the button.");
   const k = m.list.map((c) => c.id).join(); if (k === clipsNow) return; clipsNow = k; const make = (t, p, ...kids) => { const e = Object.assign(document.createElement(t), p); e.append(...kids); return e; };
   $("clips").replaceChildren(...m.list.map((c) => { const url = `clip?id=${encodeURIComponent(c.id)}`, help = make("small", {});
     const share = make("button", { textContent: "Share to X", onclick: async () => { const at = chatNow.channel ? `\n\nJoin in: https://twitch.tv/${chatNow.channel}` : ""; open(`https://x.com/intent/post?text=${encodeURIComponent(`${c.text}.\n\nMy chat is hacking Super Mario Bros. live.${at}`)}`, "_blank", "noopener"); const r = await tell({ do: "copyclip", id: c.id }), j = r?.ok && await r.json(); help.textContent = j?.copied ? "The video is copied. Press Ctrl+V in the post on X, or drag it in with Show file." : "Drag the video into the post: press Show file."; } });

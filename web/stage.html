@@ -14,6 +14,8 @@ h1{margin:0;font-size:38px;line-height:44px;color:#fca02a}h2{margin:0;font-size:
 #try{font-size:22px;line-height:28px;color:#fff}#try em{font-style:normal;color:#5ef800}
 .v #sheet{width:1080px;height:1920px}.v canvas{width:1080px;height:810px}.v #proof{top:810px;width:1080px;height:140px;grid-template-columns:470px 1fr;gap:20px;font-size:19px;line-height:36px}.v h1{font-size:36px}
 .v #side{left:40px;top:976px;width:1000px;height:218px;gap:10px}.v #low{left:540px;top:1200px;width:500px;height:700px;display:flex;flex-direction:column;gap:18px}.v .two{grid-template-columns:1fr;gap:14px}.v .row{grid-template-columns:repeat(4,1fr)}
+/* room for the chat box: two running effects instead of three */
+body:not(.v) #side:not(.tall){gap:12px}body:not(.v) #side:not(.tall) #now{height:56px}
 </style>
 <div id="sheet"><canvas id="screen" width="256" height="240"></canvas>
 <div id="proof"><div><b id="mode"></b><br>CPU AT <span id="pc"></span><br><span id="where"></span></div><div><span id="what"></span><br>CODE THERE <span id="hex"></span><br><span id="in"></span></div></div>

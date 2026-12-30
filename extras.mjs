@@ -73,11 +73,12 @@ export const extras = {
   happening({ platform, kind, user, count = 1 }) {
     if (!this.on || !this.live()) return; count = Math.max(1, Math.min(100000, Math.floor(+count) || 1)); const name = showable(String(user || "")), key = `${platform}:${String(user || "").toLowerCase()}`, now = this.now(); if (this.blocked.has(key)) return;
     if (kind === "follow") { if (this.used.has(`follow|${key}`)) return; this.used.set(`follow|${key}`, now + 864e5); }
-    this.log("event", { kind, platform, count }); const some = count > 1 ? `${count} ` : "", thanks = (big, text, list, goal) => { this.quiet = now; this.send({ type: "thanks", big, user: name, text }); list.forEach((e) => this.effect(e, name, true)); this.toward(goal); };
+    this.log("event", { kind, platform, count }); const some = count > 1 ? `${count} ` : "", thanks = (big, text, list, goal) => { this.quiet = now; this.send({ type: "thanks", big, user: name, text }); list.forEach((e) => this.effect(e, name, true)); if (platform !== "test") this.toward(goal); };
+    const points = (n) => { if (platform !== "test") this.score(key, name, n, 0); };
     if (kind === "follow") thanks("HELLO", `${name} FOLLOWED! WELCOME TO THE CASTLE`, ["hearts"], 5);
-    if (kind === "sub") { thanks("SUB", `${name} SUBSCRIBED! ALL HAIL ${name}`, ["gold", "fireworks"], 15); this.score(key, name, 25, 0); }
-    if (kind === "gift") { thanks("GIFTS", `${name} GAVE ${some || "A "}${count > 1 ? "SUBS" : "SUB"} TO CHAT!`, ["gold", "fireworks", "confetti"], 15 * Math.min(10, count)); this.score(key, name, 25 * Math.min(20, count), 0); this.moment("gift", `${name} gifted ${some || "a "}${count > 1 ? "subs" : "sub"}`); }
-    if (kind === "cheer") { thanks("WOW", `${name} CHEERED ${count}! THANK YOU`, ["coins"], 5); this.score(key, name, Math.min(50, Math.ceil(count / 10)), 0); }
+    if (kind === "sub") { thanks("SUB", `${name} SUBSCRIBED! ALL HAIL ${name}`, ["gold", "fireworks"], 15); points(25); }
+    if (kind === "gift") { thanks("GIFTS", `${name} GAVE ${some || "A "}${count > 1 ? "SUBS" : "SUB"} TO CHAT!`, ["gold", "fireworks", "confetti"], 15 * Math.min(10, count)); points(25 * Math.min(20, count)); this.moment("gift", `${name} gifted ${some || "a "}${count > 1 ? "subs" : "sub"}`); }
+    if (kind === "cheer") { thanks("WOW", `${name} CHEERED ${count}! THANK YOU`, ["coins"], 5); points(Math.min(50, Math.ceil(count / 10))); }
     if (kind === "raid") { this.raids.push({ name, count, key, at: now + 4000 }); thanks("RAID", `${name} RAIDS WITH ${count}! TO ARMS!`, ["fireworks"], 20); }
     this.tell();
   },

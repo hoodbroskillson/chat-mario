@@ -74,6 +74,8 @@ Fights, boss wins, raids, goals, meltdowns and records are saved by themselves, 
 - Streaming with Streamlabs Desktop on Windows: the clip is your whole stream, with your voice, as long as the replay time in its settings (normally 20 seconds). The instant replay is started and stopped for you.
 - Otherwise: the game alone, 25 seconds.
 
+Put `"record": true` in `config.json` and Streamlabs also records every stream from start to end, into its own recording folder.
+
 "Share to X" opens a post with the text written and, on Windows, copies the video, so Ctrl+V should attach it. If not, "Show file" lets you drag it in. You press Post yourself.
 
 ## After a stream

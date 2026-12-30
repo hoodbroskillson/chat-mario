@@ -12,11 +12,11 @@ const replayFolders = () => { const l = new Set(); try { for (const m of readFil
 export class Clips {
   /** streamlabs(): the open connection, or nothing. changed(): the list is different. saved(clip): one more. */
   constructor({ dir = join(homedir(), "Videos", "Chat Mario"), streamlabs = () => null, log = () => {}, changed = () => {}, saved = () => {}, palette, ffmpeg = process.env.MIC_FFMPEG || onPath("ffmpeg") }) {
-    Object.assign(this, { dir, streamlabs, log, changed, saved, ffmpeg, frames: [], list: [], busy: 0, line: Promise.resolve(), last: 0, autos: 0, note: "", auto: true, ours: false });
+    Object.assign(this, { dir, streamlabs, log, changed, saved, ffmpeg, frames: [], list: [], busy: 0, line: Promise.resolve(), last: 0, autos: 0, note: "", auto: true, ours: false, record: false, taping: "" });
     this.pal = Buffer.alloc(1024); for (let i = 0; i < 256; i++) { const k = (i & 63) * 3; this.pal.set([palette[k + 2], palette[k + 1], palette[k], 255], i * 4); }
     try { this.list = JSON.parse(readFileSync(join(dir, "clips.json"), "utf8")).filter((c) => /^[\w-]+\.mp4$/.test(c.file) && existsSync(join(dir, c.file))); } catch {}
   }
-  state() { return { type: "clips", auto: this.auto, saving: this.busy, note: this.note, list: this.list.slice(-12).reverse() }; }
+  state() { return { type: "clips", auto: this.auto, saving: this.busy, recording: this.taping, note: this.note, list: this.list.slice(-12).reverse() }; }
   /** Every frame that goes to the stream passes here. */
   frame(b, live) { if (!this.ffmpeg) return; if (!live) { if (this.frames.length) this.frames = []; return; } this.frames.push(b); if (this.frames.length > SECONDS * 60 + 120) this.frames.splice(0, 120); }
   /** The instant replay runs only while you are live. */
@@ -27,6 +27,19 @@ export class Clips {
       if (status === "offline" && this.replaying) { this.replaying = false; if (this.ours) { this.ours = false; await sl.call("StreamingService", "stopReplayBuffer"); } }
     } catch (x) { console.log("Clips: Streamlabs' instant replay did not start.", x.message); if (status === "live") this.replaying = false; }
     this.asking = false;
+  }
+  /** With "record" in config.json, Streamlabs records the whole stream: on when you go live, off when you stop. If you stop it yourself, it stays off. */
+  async tape(status) {
+    const sl = this.streamlabs(); if (!this.record || !sl?.open || this.taped || !["live", "offline"].includes(status) || (status === "live") === !!this.taping || (status === "live" && this.gave)) return; this.taped = true;
+    try {
+      const now = async () => (await sl.call("StreamingService", "getModel")).recordingStatus, on = await now();
+      if (status === "live") {
+        const f = statfsSync(homedir()); if (f.bavail * f.bsize < 10e9) { this.gave = true; throw new Error("the disk is nearly full."); }
+        if (on === "offline") { await sl.call("StreamingService", "toggleRecording"); await zz(2500); if (await now() !== "recording") throw new Error("Streamlabs did not start it."); }
+        this.taping = "on"; this.log("recording", { on: true }); console.log("Recording the whole stream.");
+      } else { this.taping = ""; if (on === "recording") await sl.call("StreamingService", "toggleRecording"); this.log("recording", { on: false }); console.log("The recording is saved."); }
+    } catch (x) { console.log("Recording:", x.message); this.log("recordfailed", { error: String(x.message).slice(0, 160) }); }
+    if (status === "offline") this.gave = false; this.taped = false; this.changed();
   }
   /** Highlights wait for the best part to be over and keep some distance. A viewer or you can always ask. */
   want({ why, text, user }) {

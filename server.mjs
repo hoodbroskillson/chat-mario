@@ -26,7 +26,7 @@ const chat = new Chat({ log: (what, d) => log.add(what, d), live: () => Date.now
 chat.rpgOn = !!config.rpg; chat.keepRpg = (on) => keep({ rpg: on });
 chat.hostOn = config.host !== false; chat.keepHost = (on) => keep({ host: on }); chat.goal = { n: 0, of: 50, k: 0 };
 const tellAll = (m) => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); };
-const clips = new Clips({ dir: process.env.MIC_CLIPS || config.clips, streamlabs: () => leave.api?.(), log: (w, d) => log.add(w, d), changed: () => tellAll(clips.state()), saved: (c) => tellAll({ type: "clipped", user: c.user }), palette: readFileSync(new URL("web/palette.bin", import.meta.url)) }); clips.auto = config.autoClips !== false;
+const clips = new Clips({ dir: process.env.MIC_CLIPS || config.clips, streamlabs: () => leave.api?.(), log: (w, d) => log.add(w, d), changed: () => tellAll(clips.state()), saved: (c) => tellAll({ type: "clipped", user: c.user }), palette: readFileSync(new URL("web/palette.bin", import.meta.url)) }); clips.auto = config.autoClips !== false; clips.record = config.record === true;
 chat.clip = (c) => clips.want(c);
 setInterval(() => chat.tick(), 250);
 setInterval(() => { if (Date.now() - liveAt < 1500) log.add("health", { ...health, streaming, chat: chat.status, messages: chat.heard, people: chat.people.size, waiting: chat.queue.length, screens: viewers.size }); }, 15000);
@@ -78,5 +78,5 @@ server.on("error", (x) => { if (x.code !== "EADDRINUSE") throw x; console.log("M
 server.listen(PORT, "127.0.0.1", () => { page(); console.log(`Control page (Chrome): http://localhost:${PORT}\nStream page (OBS):     http://localhost:${PORT}/stage`); });
 const ears = process.env.MIC_NO_CHAT ? null : listen(chat, config);
 console.log(artists.length ? `The artist is ${artists.join(" or ")}.` : "Neither Claude Code nor Codex was found, so chat cannot invent new things. The built-in commands and games work.");
-const leave = process.env.MIC_NO_STREAMLABS ? async () => {} : watch(() => viewers.size, (s) => { if (s !== streaming) log.add("stream", { status: s }); streaming = s; clips.stream(s); });
+const leave = process.env.MIC_NO_STREAMLABS ? async () => {} : watch(() => viewers.size, (s) => { if (s !== streaming) log.add("stream", { status: s }); streaming = s; clips.stream(s).then(() => clips.tape(s)); });
 let leaving = false; for (const how of ["SIGINT", "SIGHUP", "SIGTERM", "SIGBREAK"]) process.on(how, async () => { if (leaving) return; leaving = true; if (clips.replaying) await Promise.race([clips.stream("offline"), new Promise((r) => setTimeout(r, 1500))]); await leave(); process.exit(); });
