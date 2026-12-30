@@ -1,0 +1,10 @@
+# game file, chat logs and local state stay on this PC
+*.nes
+logs/
+kept.json
+muted.json
+node_modules/
+*.log
+# characters and versions that stay on this PC
+local/
+old-voice-version/

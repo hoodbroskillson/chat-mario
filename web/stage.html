@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Chat Mario stage</title>
+<style>
+@font-face{font-family:P;src:url(pixel.ttf)}@font-face{font-family:P;font-weight:700;src:url(pixel-bold.ttf)}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#000;color:#fff;font-family:P,monospace}
+/* A fixed 1920 x 1080 sheet, or 1080 x 1920. With ?chat the lower right (or lower left) stays free for the chat box. */
+#sheet{position:absolute;left:0;top:0;transform-origin:0 0;width:1920px;height:1080px}#sheet>*{position:absolute}
+canvas{image-rendering:pixelated;display:block;left:0;top:0;width:1280px;height:960px}
+h1{margin:0;font-size:38px;line-height:44px;color:#fca02a}h2{margin:0;font-size:20px;line-height:26px;font-weight:400;color:#55bfff}
+#proof{left:0;top:960px;width:1280px;height:120px;border-top:4px solid #fca02a;display:grid;grid-template-columns:530px 1fr;gap:28px;padding:12px 24px;font-size:22px;line-height:28px;white-space:nowrap;overflow:hidden}#proof b{color:#fca02a}#pc{color:#5ef800}#hex{color:#5ef800}#proof.calm #pc,#proof.calm #hex{color:#55bfff}
+#side{left:1304px;top:20px;width:592px;height:580px;display:flex;flex-direction:column;gap:14px}#side.tall{height:1040px}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.row div{font-size:28px;line-height:32px}.row small{display:block;font-size:15px;line-height:18px;color:#aaa}
+.bar{display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:center;font-size:20px;line-height:28px}.bar span{white-space:nowrap;overflow:hidden}.bar i{display:block;height:20px;background:#26262e}.bar i b{display:block;height:100%;width:0;background:#55bfff}#chaos i{height:28px}#chaos b{background:#c72e00}#chaos.hot b{background:#fca02a}
+#now{height:112px;overflow:hidden}#top,#recent{font-size:18px;line-height:27px;white-space:nowrap;overflow:hidden}.two{display:grid;grid-template-columns:2fr 3fr;gap:16px}.two>div{min-width:0}
+#try{font-size:22px;line-height:28px;color:#fff}#try em{font-style:normal;color:#5ef800}
+.v #sheet{width:1080px;height:1920px}.v canvas{width:1080px;height:810px}.v #proof{top:810px;width:1080px;height:140px;grid-template-columns:470px 1fr;gap:20px;font-size:19px;line-height:36px}.v h1{font-size:36px}
+.v #side{left:40px;top:976px;width:1000px;height:204px;gap:12px}.v #low{left:540px;top:1200px;width:500px;height:700px;display:flex;flex-direction:column;gap:18px}.v .two{grid-template-columns:1fr;gap:14px}.v .row{grid-template-columns:repeat(4,1fr)}
+</style>
+<div id="sheet"><canvas id="screen" width="256" height="240"></canvas>
+<div id="proof"><div><b id="mode"></b><br>CPU AT <span id="pc"></span><br><span id="where"></span></div><div><span id="what"></span><br>CODE THERE <span id="hex"></span><br><span id="in"></span></div></div>
+<div id="side"><h1>CHAT IS HACKING MARIO LIVE</h1>
+<div class="bar" id="chaos"><span>CHAOS</span><i><b></b></i></div>
+<div class="row"><div><small>COMMANDS</small><span id="commands">0</span></div><div><small>PLAYERS</small><span id="people">0</span></div><div><small>PER MINUTE</small><span id="rate">0</span></div><div><small>MELTDOWNS</small><span id="melts">0</span></div></div></div>
+<div id="low"><div id="try"></div>
+<div id="now"></div>
+<div class="two"><div><h2>TOP PLAYERS</h2><div id="top"></div></div><div><h2>JUST NOW</h2><div id="recent"></div></div></div>
+<div class="row"><div><small>DRAWN</small><span id="drawn">0</span></div><div><small>INVENTED</small><span id="dreams">0</span></div><div><small>BOSS WINS</small><span id="wins">0-0</span></div><div><small>BEST FLAP</small><span id="best">0</span></div></div></div></div>
+<script type="module">
+import { makeScreen } from "./screen.js";
+const how = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), side = $("side"), low = $("low"), sheet = $("sheet"); side.classList.toggle("tall", !how.has("chat"));
+const fit = () => { const v = innerHeight > innerWidth; document.body.classList.toggle("v", v); if (v) sheet.append(low); else side.append(low); if (!v) low.style.cssText = "display:flex;flex-direction:column;gap:14px"; else low.style.cssText = ""; sheet.style.transform = `scale(${Math.min(innerWidth / (v ? 1080 : 1920), innerHeight / (v ? 1920 : 1080))})`; }; onresize = fit; fit();
+const TRY = ["!BECOME A SAD TOASTER", "! AND ANY WORD YOU LIKE", "!FLAPPY AND THEN !FLAP", "!BOSS AND THEN !HIT", "!ASK ME ANYTHING", "!BLACKHOLE", "!UFO", "!CHAOS", "!TORNADO", "!NUKE", "!MELT", "!SLOTS", "!ROLL", "!TETRIS", "!GAMEBOY", "!CLONES"];
+const audio = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" }); onclick = () => audio.resume(); audio.resume();
+const lines = (el, list) => { const k = list.join("\n"); if (el.dataset.k !== k) { el.dataset.k = k; el.replaceChildren(...list.map((t) => Object.assign(document.createElement("div"), { textContent: t }))); } }, put = (id, v) => { v = String(v); if ($(id).textContent !== v) $(id).textContent = v; }, hex = (v, n) => v.toString(16).toUpperCase().padStart(n, "0");
+const bars = Array.from({ length: 4 }, () => { const d = document.createElement("div"); d.className = "bar"; d.innerHTML = "<span></span><i><b></b></i>"; $("now").append(d); return d; });
+let n = 0, was = [0, 0], speed = 0;
+const screen = await makeScreen($("screen"), audio, (i) => {
+  if (++n % 6) return;
+  // Proof, read from the console itself: where its processor is, what is in its memory there, and what comes in through the controller port.
+  $("proof").classList.toggle("calm", !i.live);
+  if (n % 60 === 0) { speed = Math.max(0, i.sent - was[0]); was = [i.sent]; }
+  put("mode", i.live ? "ARBITRARY CODE EXECUTION" : "NORMAL GAME, FOR NOW"); put("pc", `$${hex(i.pc, 4)}`); put("where", i.pc < 0x2000 ? "THAT IS RAM, NOT THE CARTRIDGE" : "THAT IS THE CARTRIDGE");
+  put("what", "EMULATED 1985 NES. UNMODIFIED GAME."); put("hex", i.live ? i.ram.map((b) => hex(b, 2)).join(" ") : `GLITCH IN ${Math.max(0, Math.ceil((3520 - i.frame) / 60.1))} SECONDS`);
+  put("in", i.live ? `CONTROLLER ${i.bytes.slice(8, 14).map((b) => hex(b, 2)).join(" ")}  ${(speed / 1000).toFixed(0)} KB/S  ${(i.sent / 1e6).toFixed(1)} MB` : "CONTROLLER INPUT ONLY. NO CHEATS.");
+  const s = i.stats || {}; $("chaos").querySelector("b").style.width = `${s.chaos || 0}%`; $("chaos").classList.toggle("hot", !!s.storm || s.chaos > 75); $("chaos").querySelector("span").textContent = s.storm ? "MELTDOWN" : "CHAOS";
+  for (const k of ["commands", "people", "rate", "melts", "drawn", "dreams"]) put(k, s[k] || 0); put("wins", `${s.wins || 0}-${s.losses || 0}`); put("best", Math.max(s.best || 0, i.bird || 0));
+  put("try", ""); $("try").replaceChildren("TYPE ", Object.assign(document.createElement("em"), { textContent: TRY[Math.floor(n / 240) % TRY.length] }));
+  bars.forEach((b, k) => { const a = i.active?.[k]; b.style.visibility = a || (!k && !i.active?.length) ? "" : "hidden"; b.children[0].textContent = a ? a[0] : "REALITY"; b.querySelector("i b").style.width = `${a ? a[1] * 100 : 100}%`; });
+  lines($("top"), s.top?.length ? s.top.map((t, k) => `${k + 1} ${t.user} ${t.points}`) : ["THIS COULD BE YOU"]);
+  const list = [...(i.drawing ? [`CREATING FOR ${i.drawing}`] : []), ...(i.recent || [])].slice(0, 3); lines($("recent"), list.length ? list : [i.live ? "WAITING FOR YOU" : "GLITCH COMING UP"]);
+});
+if (how.has("silent")) screen.gain.gain.value = 0;
+const wire = () => { const s = new WebSocket(`ws://${location.host}/in`); s.binaryType = "arraybuffer"; s.onmessage = (e) => screen.take(new Uint8Array(e.data)); s.onclose = () => setTimeout(back, 1000); }; wire();
+async function back() { try { if ((await fetch("stage")).ok) return location.reload(); } catch {} setTimeout(back, 1000); } // after a restart, show the new version
+</script>

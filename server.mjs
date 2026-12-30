@@ -1,0 +1,68 @@
+// node server.mjs : the control page for your browser, the stream page for OBS, and the artist. Only reachable from this computer.
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { draw, imagine, reply } from "./artist.mjs";
+import { watch } from "./streamlabs.mjs";
+import { Chat, listen } from "./chat.mjs";
+import { Log } from "./log.mjs";
+const PORT = +(process.env.PORT || 8795), HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`], ROM = process.env.MIC_ROM || fileURLToPath(new URL("../Super Mario Bros. (World).nes", import.meta.url));
+const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", wasm: "application/wasm", ttf: "font/ttf", txt: "text/plain; charset=utf-8" };
+const viewers = new Set();
+let liveAt = 0; // when the glitch was last running
+const ours = (req) => HOSTS.includes(req.headers.host) && (!req.headers.origin || HOSTS.some((h) => req.headers.origin === `http://${h}`)) && ![undefined, "same-origin", "none"].every((s) => s !== req.headers["sec-fetch-site"]);
+const pages = new Set(); // control pages that follow the chat
+const log = new Log(process.env.MIC_LOGS); let streaming = "unknown", health = {};
+const KEPT = process.env.MIC_KEPT || fileURLToPath(new URL("kept.json", import.meta.url)); let memory = {}; try { memory = JSON.parse(readFileSync(KEPT, "utf8")); } catch {} // inventions and the flappy record
+const timed = (what, f) => async (ask) => { const t = Date.now(); try { const p = await f(ask); console.log(`${what}: ${p.name || p.title}, ${((Date.now() - t) / 1000).toFixed(1)} s`); return p; } catch (x) { console.log(`${what} failed:`, x.message.slice(0, 160)); throw x; } };
+const chat = new Chat({ log: (what, d) => log.add(what, d), live: () => Date.now() - liveAt < 1500, send: (m) => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); }, draw: timed("drawing", draw), imagine: timed("inventing", imagine), reply, memory, save: () => { try { writeFileSync(KEPT, JSON.stringify(memory)); } catch (x) { console.log("Could not keep the inventions:", x.message); } } });
+setInterval(() => chat.tick(), 250);
+setInterval(() => { if (Date.now() - liveAt < 1500) log.add("health", { ...health, streaming, chat: chat.status, messages: chat.heard, people: chat.people.size, waiting: chat.queue.length, screens: viewers.size }); }, 15000);
+const server = createServer(async (req, res) => {
+  const send = (c, d, t = "application/json") => { res.writeHead(c, { "content-type": t, "cache-control": "no-cache", "x-content-type-options": "nosniff", "x-frame-options": "DENY" }); res.end(d); };
+  try {
+    const path = new URL(req.url, "http://x").pathname;
+    const visit = req.method === "GET" && ["/", "/stage"].includes(path) && HOSTS.includes(req.headers.host) && req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document"; // opening a page in a tab is fine from anywhere
+    if (!visit && !ours(req)) return send(403, "{}");
+    if (path === "/chat" && req.method === "GET") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${JSON.stringify(chat.state())}\n\n`); pages.add(res); return void req.on("close", () => pages.delete(res)); }
+    if (path === "/chat" && req.method === "POST") { let b = ""; for await (const c of req) { b += c; if (b.length > 500) return send(413, "{}"); } chat.command(JSON.parse(b)); return send(200, "{}"); }
+    if (path === "/rom") return send(200, await readFile(ROM), "application/octet-stream");
+    const name = path === "/" ? "index.html" : path === "/stage" ? "stage.html" : path.slice(1);
+    if (!/^[\w-]+\.[\w.-]+$/.test(name)) return send(404, "Not found", TYPES.txt);
+    send(200, await (name === "cast.js" ? readFile(new URL("local/cast.js", import.meta.url)).catch(() => readFile(new URL("web/cast.js", import.meta.url))) : readFile(new URL(`web/${name}`, import.meta.url))), TYPES[name.split(".").pop()] || "application/octet-stream");
+  } catch (x) { send(x.code === "ENOENT" ? 404 : 500, JSON.stringify({ error: x.message })); }
+});
+const head = (n) => { if (n < 126) return Buffer.from([0x82, n]); if (n < 65536) return Buffer.from([0x82, 126, n >> 8, n & 255]); const b = Buffer.alloc(10); b[0] = 0x82; b[1] = 127; b.writeBigUInt64BE(BigInt(n), 2); return b; };
+server.on("upgrade", (req, s) => { // just enough WebSocket: /out sends frames in, /in gets them
+  if (!ours(req) || !["/out", "/in"].includes(req.url)) return s.destroy();
+  s.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64")}\r\n\r\n`);
+  s.setNoDelay(true); s.on("error", () => {});
+  if (req.url === "/in") { viewers.add(s); s.on("close", () => viewers.delete(s)); s.on("data", (d) => { if ((d[0] & 15) === 8) s.end(); }); return; }
+  let q = Buffer.alloc(0), parts = [];
+  s.on("data", (d) => {
+    q = Buffer.concat([q, d]);
+    for (;;) {
+      if (q.length < 2) return;
+      let n = q[1] & 127, at = 2; if (n === 126) { if (q.length < 4) return; n = q.readUInt16BE(2); at = 4; } else if (n === 127) { if (q.length < 10) return; n = Number(q.readBigUInt64BE(2)); at = 10; }
+      if (n > 1e6 || !(q[1] & 128)) return s.destroy();
+      if (q.length < at + 4 + n) return;
+      const mask = q.subarray(at, at + 4), body = Buffer.from(q.subarray(at + 4, at + 4 + n)); for (let i = 0; i < n; i++) body[i] ^= mask[i & 3];
+      const op = q[0] & 15, fin = q[0] & 128; q = q.subarray(at + 4 + n);
+      if (op === 8) return s.end();
+      if (op > 2) continue;
+      parts.push(body); if (!fin) continue;
+      const all = Buffer.concat(parts); parts = [];
+      try { const i = JSON.parse(all.subarray(4, 4 + all.readUInt32LE(0))); if (i.live) { if (!liveAt) log.add("glitch"); liveAt = Date.now(); } else liveAt = 0; health = { gaps: i.gaps, crashes: i.crashes }; } catch { continue; }
+      for (const v of viewers) if (v.writableLength < 500000) { v.write(head(all.length)); v.write(all); }
+    }
+  });
+});
+const page = () => { if (process.argv[2] === "open") spawn("cmd", ["/c", "start", "chrome", `http://localhost:${PORT}/`], { stdio: "ignore" }); };
+server.on("error", (x) => { if (x.code !== "EADDRINUSE") throw x; console.log("Mic Mario is already running."); page(); setTimeout(() => process.exit(), 500); });
+server.listen(PORT, "127.0.0.1", () => { page(); console.log(`Control page (Chrome): http://localhost:${PORT}\nStream page (OBS):     http://localhost:${PORT}/stage`); });
+if (!process.env.MIC_NO_CHAT) listen(chat);
+const leave = process.env.MIC_NO_STREAMLABS ? async () => {} : watch(() => viewers.size, (s) => { if (s !== streaming) log.add("stream", { status: s }); streaming = s; });
+let leaving = false; for (const how of ["SIGINT", "SIGHUP", "SIGTERM", "SIGBREAK"]) process.on(how, async () => { if (leaving) return; leaving = true; await leave(); process.exit(); });

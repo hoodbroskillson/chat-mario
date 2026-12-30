@@ -1,0 +1,13 @@
+Timer messages for BotRix (Twitch and Kick). None starts with "!", so nothing is triggered by accident.
+
+1
+YOU control this hacked Mario! Type !become a sad toaster (or anything else) and it appears on screen. Or type ! and ANY word, like !cheese, and see what happens.
+
+2
+CHAT GAMES: !flappy starts Flappy Mario and everyone flaps with !flap | !boss starts a boss fight, then spam !hit | also !slots !8ball and !ask a question
+
+3
+BREAK THE GAME: !ufo !melt !huge !clones !explode !tornado !blackhole !nuke !corrupt !roll !gameboy !tetris !party !random !chaos. Fill the chaos meter together for a MELTDOWN!
+
+Reply for a !menu command
+MARIO MENU: !become anything | ! and any word | !flappy + !flap | !boss + !hit | !ask !8ball !slots | !ufo !melt !huge !tornado !blackhole !nuke !corrupt !gameboy !random !chaos

@@ -1,0 +1,16 @@
+// Every built-in chat command: group, how long it lasts, seconds until it works again, its sound. The server and the stage share this list.
+// One effect per group at a time, except "over" (things in the world), which pile up.
+const LIST = `
+body big 14 6 power|body huge 12 10 power|body tiny 14 6 warp|body flip 14 6 warp|body spin 10 6 jump|body melt 12 8 warp|body explode 6 8 boom|body clones 14 8 coin|body wide 12 6 power|body float 14 6 bell|body run 12 6 jump|body headoff 12 8 laugh|body laser 9 8 laser|body ufo 12 10 alarm|body wobble 12 6 warp|body bounce 12 6 jump
+over coins 6 4 coin|over snow 12 4 bell|over rain 9 4 hiss|over fire 9 6 hiss|over flood 14 10 hiss|over meteors 10 10 boom|over tornado 12 8 hiss|over lightning 6 12 boom|over matrix 12 8 laser|over hearts 10 5 bell|over fireworks 10 10 boom|over tetris 16 10 coin|over eyes 12 8 sad|over invaders 14 10 alarm|over confetti 10 5 power|over bees 12 6 buzz|over snake 14 8 coin|over bubbles 12 5 bell
+theme home 0 6 warp|theme space 0 6 warp|theme water 0 6 warp|theme castle 0 6 warp|theme lava 0 6 warp|theme candy 0 6 warp|theme void 0 6 warp
+tint gray 14 5 warp|tint gameboy 16 5 coin|tint virtualboy 14 5 warp|tint negative 10 8 warp|tint gold 14 5 coin|tint rainbow 14 6 power|tint night 14 5 sad|tint acid 14 5 warp|tint ice 14 5 bell
+cam quake 3 6 boom|cam roll 8 10 warp|cam dizzy 10 10 warp|cam drunk 14 8 sad|cam corrupt 5 15 buzz|cam sideways 9 10 warp
+full boom 1 15 boom|full nuke 11 60 alarm|full crash 8 60 buzz|full static 3 25 hiss|full blackhole 7 30 warp
+act jump 0 3 jump|act party 15 30 power
+music music 0 8 power|music fast 14 8 power|music slow 14 8 sad
+sound horn 0 6 horn|sound fart 0 5 fart|sound laugh 0 5 laugh|sound alarm 0 8 alarm|sound drum 0 5 drum`;
+export const COMMANDS = Object.fromEntries(LIST.trim().split(/[\n]/).flatMap((line) => line.split("|")).map((c) => { const [group, name, secs, wait, sound] = c.trim().split(" "); return [name, { name, group, secs: +secs, wait: +wait, sound }]; }));
+export const ALIASES = { coin: "coins", money: "coins", play: "music", song: "music", next: "music", earthquake: "quake", shake: "quake", giant: "huge", large: "big", small: "tiny", mini: "tiny", shrink: "tiny", upsidedown: "flip", clone: "clones", fat: "wide", fly: "float", behead: "headoff", head: "headoff", lasers: "laser", eyelaser: "laser", alien: "ufo", aliens: "ufo", abduct: "ufo", jello: "wobble", meteor: "meteors", storm: "lightning", thunder: "lightning", love: "hearts", heart: "hearts", firework: "fireworks", ocean: "water", underwater: "water", mario: "home", hell: "lava", grey: "gray", invert: "negative", retro: "gameboy", dark: "night", flash: "boom", glitch: "corrupt", bsod: "crash", tv: "static", noise: "static", hole: "blackhole", disco: "party", dance: "party", speed: "fast", airhorn: "horn", toot: "fart", lol: "laugh", siren: "alarm", bee: "bees", bubble: "bubbles", drums: "drum", explosion: "boom", explodes: "explode", nuclear: "nuke", trippy: "dizzy", ice: "ice", freeze: "ice", winter: "snow", confused: "drunk", spinning: "spin" };
+/** What the random ones choose from. Nothing that hides the whole picture. */
+export const WILD = Object.values(COMMANDS).filter((c) => ["body", "over", "tint", "cam"].includes(c.group) || c.name === "party").map((c) => c.name);
