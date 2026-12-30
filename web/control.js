@@ -17,6 +17,7 @@ async function start() {
     worker.onmessage = ({ data: d }) => {
       if (d.type === "frame") screen.take(d.b);
       if (d.type === "error") say(d.text, true);
+      if (d.type === "old") { live = false; $("go").textContent = "START"; $("go").disabled = false; $("skip").disabled = $("again").disabled = true; worker.terminate(); worker = null; audio.close(); say("The game was started in another tab, so this one stopped. Press Start to bring it back here.", true); }
       if (d.type === "bird") tell({ do: "bird", score: d.score });
       if (d.type === "live") { live = true; toStage(); $("skip").disabled = true; say("Chat is in control."); }
     };

@@ -14,6 +14,7 @@ const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=
 const viewers = new Set();
 let liveAt = 0; // when the glitch was last running
 const ours = (req) => HOSTS.includes(req.headers.host) && (!req.headers.origin || HOSTS.some((h) => req.headers.origin === `http://${h}`)) && ![undefined, "same-origin", "none"].every((s) => s !== req.headers["sec-fetch-site"]);
+const games = new Map(); // running games and when each was started: only the newest one reaches the stream
 const pages = new Set(); // control pages that follow the chat
 const log = new Log(process.env.MIC_LOGS); let streaming = "unknown", health = {};
 const KEPT = process.env.MIC_KEPT || fileURLToPath(new URL("kept.json", import.meta.url)); let memory = {}; try { memory = JSON.parse(readFileSync(KEPT, "utf8")); } catch {} // inventions and the flappy record
@@ -37,11 +38,12 @@ const server = createServer(async (req, res) => {
 });
 const head = (n) => { if (n < 126) return Buffer.from([0x82, n]); if (n < 65536) return Buffer.from([0x82, 126, n >> 8, n & 255]); const b = Buffer.alloc(10); b[0] = 0x82; b[1] = 127; b.writeBigUInt64BE(BigInt(n), 2); return b; };
 server.on("upgrade", (req, s) => { // just enough WebSocket: /out sends frames in, /in gets them
-  if (!ours(req) || !["/out", "/in"].includes(req.url)) return s.destroy();
+  const [way, started] = req.url.split("?"); if (!ours(req) || !["/out", "/in"].includes(way)) return s.destroy();
   s.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64")}\r\n\r\n`);
   s.setNoDelay(true); s.on("error", () => {});
-  if (req.url === "/in") { viewers.add(s); s.on("close", () => viewers.delete(s)); s.on("data", (d) => { if ((d[0] & 15) === 8) s.end(); }); return; }
-  let q = Buffer.alloc(0), parts = [];
+  if (way === "/in") { viewers.add(s); s.on("close", () => viewers.delete(s)); s.on("data", (d) => { if ((d[0] & 15) === 8) s.end(); }); return; }
+  const me = +started || 0; games.set(s, me); s.on("close", () => { games.delete(s); });
+  let q = Buffer.alloc(0), parts = [], told = false;
   s.on("data", (d) => {
     q = Buffer.concat([q, d]);
     for (;;) {
@@ -55,6 +57,7 @@ server.on("upgrade", (req, s) => { // just enough WebSocket: /out sends frames i
       if (op > 2) continue;
       parts.push(body); if (!fin) continue;
       const all = Buffer.concat(parts); parts = [];
+      if ([...games.values()].some((t) => t > me)) { if (!told) { told = true; console.log("A second game was running in another tab. Only the newest one is shown."); const m = Buffer.from("old"); s.write(Buffer.concat([Buffer.from([0x81, m.length]), m])); } continue; }
       try { const i = JSON.parse(all.subarray(4, 4 + all.readUInt32LE(0))); if (i.live) { if (!liveAt) log.add("glitch"); liveAt = Date.now(); } else liveAt = 0; health = { gaps: i.gaps, crashes: i.crashes }; } catch { continue; }
       for (const v of viewers) if (v.writableLength < 500000) { v.write(head(all.length)); v.write(all); }
     }

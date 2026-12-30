@@ -8,11 +8,13 @@ import { recall, remember } from "./store.js";
 const FRAME = 655171 / 39375;
 let size, e, rom, route, stage, feed, scratch, playing = false, skip = false, ready = false, clock = 0, last = 0, stuck = 0, sent = 0, packet = [], moment, crashes = 0, late = 0, music = true, recent = [], crowd = { on: false }, best = 0;
 const onBird = (b) => { best = Math.max(best, b.score); postMessage({ type: "bird", score: b.score, flaps: b.flaps }); };
-let out, wire = () => { out = new WebSocket(`ws://${location.host}/out`); out.binaryType = "arraybuffer"; out.onclose = () => setTimeout(wire, 1000); }; wire();
+// Only the game that was started last reaches the stream. An older one in another tab is told to stop.
+let out, started = 0, wire = () => { const w = out = new WebSocket(`ws://${location.host}/out?${started}`); w.binaryType = "arraybuffer"; w.onclose = () => { if (w === out) setTimeout(() => { if (w === out) wire(); }, 1000); }; w.onmessage = () => { if (w !== out) return; playing = false; out = null; w.close(); postMessage({ type: "old" }); }; };
 const get = async (f) => { const r = await fetch(f); if (!r.ok) throw new Error(`Could not load ${f}.`); return new Uint8Array(await r.arrayBuffer()); };
 const put = (b) => { const p = e.alloc(b.length); new Uint8Array(e.memory.buffer, p, b.length).set(b); return p; };
 const push = (b) => { new Uint8Array(e.memory.buffer, scratch, b.length).set(b); e.push(scratch, b.length); sent += b.length; };
 async function boot() {
+  started = Date.now(); const was = out; wire(); was?.close();
   route ||= await get("route.rnm");
   const code = await get("ace.wasm");
   e = (await WebAssembly.instantiate(code)).instance.exports; scratch = e.alloc(1024);
@@ -41,7 +43,7 @@ function show(audio) {
   const px = new Uint8Array(e.memory.buffer, e.pixels(), 61440), n = audio.length, info = new TextEncoder().encode(JSON.stringify({ live: ready, sent, frame: e.frames(), name: stage.puppet.name, chat: crowd.on, drawing: crowd.drawing, stats: crowd.stats, recent, pc: e.pc(), ram: ready ? [...new Uint8Array(e.memory.buffer, e.ram() + (e.pc() & 0x7f8), 8)] : [], active: ready ? stage.active() : [], rpg: crowd.rpg && { ...crowd.rpg, heroes: crowd.rpg.heroes.slice(0, 6) }, bird: stage.bird?.score,  bytes: ready ? [...packet.slice(0, 24)] : [], gaps: late, crashes }));
   const b = new Uint8Array(4 + info.length + (4 - info.length % 4) % 4 + 61440 + n * 2), pad = b.length - 61440 - n * 2;
   new DataView(b.buffer).setUint32(0, info.length, true); b.set(info, 4); b.set(px, pad); b.set(new Uint8Array(audio.buffer, audio.byteOffset, n * 2), pad + 61440);
-  if (out.readyState === 1 && out.bufferedAmount < 400000) out.send(b);
+  if (out?.readyState === 1 && out.bufferedAmount < 400000) out.send(b);
   postMessage({ type: "frame", b }, [b.buffer]);
 }
 setInterval(() => {
