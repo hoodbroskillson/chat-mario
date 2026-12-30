@@ -43,7 +43,11 @@ export function slur(text) {
 }
 /** Slurs, hate symbols and hostility towards a group. Whoever sends this to the game is out. */
 export function hateful(text) { const s = plain(text).replace(/[^a-z0-9]+/g, " ").replace(/\b(?:african|asian|indian|chinese|mexican) (?:animals?|elephants?|tigers?|lions?|dragons?|food|restaurants?)\b/g, " "); return slur(text) || (GROUP.test(s) && HOSTILE.test(s)); }
-export const dirty = (text) => hateful(text) || check(text, RUDE_SOLID, RUDE_SOLID.map(short), RUDE);
+/** Web addresses, and sending viewers to another channel, server or shop. */
+const SITE = /https?:|\bwww\.|\b(?!polka)[a-z0-9_-]{2,}\s*[\[(]?\s*\bdot\b\s*[\])]?\s*(?:com|net|org|tv|gg|io|xyz|ru|co|shop)\b|[a-z0-9_-]{2,}\.(?:com|net|org|tv|gg|io|xyz|ru|shop|store|site|online|link|ly|info|biz|cc|vip|bet|casino|co)\b|\b[a-z0-9_-]{2,}\.[a-z]{2,6}\/\w|\b(?:twitch|kick|youtube|discord) (?:tv|com|gg)\b/;
+const PROMO = /\b(?:follow|subscribe(?: to)?|sub to|watch|check out|go to|visit|join|raid)\b.{0,24}\b(?:my|our|his|her|their)\s+(?:\w+\s+)?(?:streams?|channel|twitch|kick|youtube|discord|server|insta\w*|tiktok|telegram|onlyfans)\b|\b(?:follow|subscribe to|sub to|watch|find|add)\s+(?:me|us|@?\w+)\s+(?:on|at)\s+(?:twitch|kick|youtube|discord|insta\w*|tiktok|telegram|x|twitter|snapchat)\b|\b(?:follow|subscribe to|sub to)\s+(?:@\w+|\w+\s+instead)\b|\b(?:free|cheap|buy|get)\s+(?:followers|viewers|views|subs|nitro|robux|v-?bucks|crypto|bitcoins?)\b|\bonlyfans\b/;
+export const advert = (text) => { const t = plain(text); return SITE.test(t) || PROMO.test(t.replace(/\s+/g, " ")); };
+export const dirty = (text) => advert(text) || hateful(text) || check(text, RUDE_SOLID, RUDE_SOLID.map(short), RUDE);
 export const showable = (name) => { const n = plain(name).toUpperCase().replace(/[^A-Z0-9 -]/g, " ").replace(/\s+/g, " ").trim().slice(0, 16); return !n || dirty(name) || dirty(n) ? "A VIEWER" : n; };
 
 /** Does a drawing look like a hooked cross? It looks the same after a quarter turn, but not in a mirror. */

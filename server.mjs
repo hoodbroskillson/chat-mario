@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { draw, imagine, direct, reply, artists } from "./artist.mjs";
+import { draw, imagine, direct, reply, artists, usage } from "./artist.mjs";
 import { watch } from "./streamlabs.mjs";
 import { Chat, listen } from "./chat.mjs";
 import { Log } from "./log.mjs";
@@ -23,13 +23,16 @@ const log = new Log(process.env.MIC_LOGS); let streaming = "unknown", health = {
 const KEPT = process.env.MIC_KEPT || fileURLToPath(new URL("kept.json", import.meta.url)); let memory = {}; try { memory = JSON.parse(readFileSync(KEPT, "utf8")); } catch {} // inventions and the flappy record
 const timed = (what, f) => async (ask, wary) => { const t = Date.now(); try { const p = await f(ask, wary); console.log(`${what}: ${p.name || p.title}, ${((Date.now() - t) / 1000).toFixed(1)} s`); return p; } catch (x) { console.log(`${what} failed:`, x.message.slice(0, 160)); throw x; } };
 const chat = new Chat({ log: (what, d) => log.add(what, d), live: () => Date.now() - liveAt < 1500, send: (m) => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); }, draw: timed("drawing", draw), imagine: timed("inventing", imagine), direct: timed("directing", direct), reply, memory, save: () => { try { writeFileSync(KEPT, JSON.stringify(memory)); } catch (x) { console.log("Could not keep the inventions:", x.message); } } });
+chat.aiOn = config.ai !== false; chat.keepAi = (on) => keep({ ai: on }); chat.keepAiOffline = (on) => keep({ aiOffline: on }); chat.usage = () => ({ hour: usage.times.filter((t) => Date.now() - t < 3600000).length, total: usage.total, tokens: usage.tokens, always: !!config.aiOffline });
+let closed = Date.now(), slobs = () => null; // since when Streamlabs has not answered. Without Streamlabs nobody can tell whether the stream is on, so the AI stays open then.
+chat.offline = () => { if (config.aiOffline) return false; if (slobs()?.open) { closed = 0; if (!config.streamlabs) keep({ streamlabs: true }); return streaming === "offline"; } closed ||= Date.now(); return !!config.streamlabs && Date.now() - closed > 30000; };
 chat.rpgOn = !!config.rpg; chat.keepRpg = (on) => keep({ rpg: on });
 chat.hostOn = config.host !== false; chat.keepHost = (on) => keep({ host: on }); chat.goal = { n: 0, of: 50, k: 0 };
 const tellAll = (m) => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); };
 const clips = new Clips({ dir: process.env.MIC_CLIPS || config.clips, streamlabs: () => leave.api?.(), log: (w, d) => log.add(w, d), changed: () => tellAll(clips.state()), saved: (c) => tellAll({ type: "clipped", user: c.user }), palette: readFileSync(new URL("web/palette.bin", import.meta.url)) }); clips.auto = config.autoClips !== false; clips.record = config.record === true;
 chat.clip = (c) => clips.want(c);
 setInterval(() => chat.tick(), 250);
-setInterval(() => { if (Date.now() - liveAt < 1500) log.add("health", { ...health, streaming, chat: chat.status, messages: chat.heard, people: chat.people.size, waiting: chat.queue.length, screens: viewers.size }); }, 15000);
+setInterval(() => { if (Date.now() - liveAt < 1500) log.add("health", { ...health, streaming, chat: chat.status, messages: chat.heard, people: chat.people.size, waiting: chat.queue.length, screens: viewers.size, ai: usage.total, tokens: usage.tokens }); }, 15000);
 const server = createServer(async (req, res) => {
   const send = (c, d, t = "application/json") => { res.writeHead(c, { "content-type": t, "cache-control": "no-cache", "x-content-type-options": "nosniff", "x-frame-options": "DENY" }); res.end(d); };
   try {
@@ -79,4 +82,5 @@ server.listen(PORT, "127.0.0.1", () => { page(); console.log(`Control page (Chro
 const ears = process.env.MIC_NO_CHAT ? null : listen(chat, config);
 console.log(artists.length ? `The artist is ${artists.join(" or ")}.` : "Neither Claude Code nor Codex was found, so chat cannot invent new things. The built-in commands and games work.");
 const leave = process.env.MIC_NO_STREAMLABS ? async () => {} : watch(() => viewers.size, (s) => { if (s !== streaming) log.add("stream", { status: s }); streaming = s; clips.stream(s).then(() => clips.tape(s)); });
+slobs = () => leave.api?.();
 let leaving = false; for (const how of ["SIGINT", "SIGHUP", "SIGTERM", "SIGBREAK"]) process.on(how, async () => { if (leaving) return; leaving = true; if (clips.replaying) await Promise.race([clips.stream("offline"), new Promise((r) => setTimeout(r, 1500))]); await leave(); process.exit(); });

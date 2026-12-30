@@ -15,7 +15,7 @@ export const extras = {
   /** What somebody wants to see, in small plain letters. */
   subject(t) { return this.cut(plain(t).replace(/^\s*(?:into|me|in to)\s+/, "").replace(/[^a-z0-9' -]/g, " ").replace(/\s+/g, " ").trim().replace(/^(?:(?:and|a|an|the) )+/, ""), 90); },
   /** Good drawings are kept, so asking again is instant and quiet times have something to show. */
-  known(ask) { ask = this.itself(ask); if (Object.hasOwn(this.cast, ask)) return { name: ask.toUpperCase(), who: this.cast[ask] }; return Object.hasOwn(this.memory.puppets, ask) && this.memory.puppets[ask].at ? this.memory.puppets[ask].puppet : null; }, // drawings from before the better artist have no date and are drawn again when somebody asks
+  known(ask, old) { ask = this.itself(ask); if (Object.hasOwn(this.cast, ask)) return { name: ask.toUpperCase(), who: this.cast[ask] }; return Object.hasOwn(this.memory.puppets, ask) && (old || this.memory.puppets[ask].at) ? this.memory.puppets[ask].puppet : null; }, // drawings from before the better artist have no date and are drawn again when somebody asks
   /** "the classic super mario bros plumber in a red cap" is simply Mario: when nothing but style words surround a name we have, it is that one. */
   itself(ask) {
     const words = ask.split(/[\s-]+/), at = words.findIndex((w) => Object.hasOwn(this.cast, w)); if (at < 0 || words.length < 2 || Object.hasOwn(this.memory.puppets, ask)) return ask; const name = words[at];
@@ -32,8 +32,8 @@ export const extras = {
     if (asks.some((a) => a.length < 2)) return drop("too short", asks.join(" vs "));
     if (now < (this.used.get(`fight|${key}`) || 0) || this.fights.some((f) => f.key === key)) return drop("one fight at a time", asks.join(" vs "));
     if (this.fights.length >= 4) return drop("queue full", asks.join(" vs "));
+    const sides = asks.map((ask) => ({ ask, puppet: this.known(ask) })); if (sides.some((s) => !s.puppet)) { if (this.gate(key)) for (const s of sides) s.puppet ||= this.known(s.ask, true); if (sides.some((s) => !s.puppet) && !this.may(key, name, drop, asks.join(" vs "))) return; }
     this.used.set(`fight|${key}`, now + this.pace(20)); this.score(key, name, 3, 4); this.log("fight", { fight: asks.join(" vs "), viewer, platform });
-    const sides = asks.map((ask) => ({ ask, puppet: this.known(ask) }));
     if (sides.length === 1 && this.stage?.puppet) sides.push({ ask: this.stage.ask, puppet: this.stage.puppet });
     while (sides.length < 2) sides.push(this.anybody(sides[0]?.ask));
     this.fights.push({ key, user: name, sides, at: now }); this.tell(); this.sketch(); this.tick();
@@ -88,7 +88,7 @@ export const extras = {
     if (kind === "sub") { thanks("SUB", `${name} SUBSCRIBED! ALL HAIL ${name}`, ["gold", "fireworks"], 15); points(25); }
     if (kind === "gift") { thanks("GIFTS", `${name} GAVE ${some || "A "}${count > 1 ? "SUBS" : "SUB"} TO CHAT!`, ["gold", "fireworks", "confetti"], 15 * Math.min(10, count)); points(25 * Math.min(20, count)); this.moment("gift", `${name} gifted ${some || "a "}${count > 1 ? "subs" : "sub"}`); }
     if (kind === "cheer") { thanks("WOW", `${name} CHEERED ${count}! THANK YOU`, ["coins"], 5); points(Math.min(50, Math.ceil(count / 10))); }
-    if (kind === "raid") { this.raids.push({ name, count, key, at: now + 4000 }); thanks("RAID", `${name} RAIDS WITH ${count}! TO ARMS!`, ["fireworks"], 20); }
+    if (kind === "raid") { this.raidAt = now; this.raids.push({ name, count, key, at: now + 4000 }); thanks("RAID", `${name} RAIDS WITH ${count}! TO ARMS!`, ["fireworks"], 20); }
     this.tell();
   },
   /** A raid brings its own boss, after the welcome and as soon as nothing else is on. */

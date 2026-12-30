@@ -5,7 +5,8 @@ import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { Rpg, CLASSES } from "./rpg.mjs";
 import { extras } from "./extras.mjs";
-import { dirty, hateful, slur, plain, showable } from "./filter.mjs";
+import { guard } from "./guard.mjs";
+import { advert, dirty, hateful, slur, plain, showable } from "./filter.mjs";
 import { COMMANDS, ALIASES, WILD } from "./web/commands.js";
 
 const { WORDS: CAST, BOSSES } = await import("./local/cast.js").catch(() => import("./web/cast.js"));
@@ -34,7 +35,7 @@ export class Chat {
   /** draw, imagine and reply ask the artist. send(message) tells the control page. Times are in milliseconds. memory: what is kept between shows. */
   constructor({ draw, imagine, direct, reply, send, live, now = Date.now, log = () => {}, dice = Math.random, memory = {}, save = () => {} }) {
     Object.assign(this, { draw, imagine, direct, reply, live, now, log, dice, memory, save, heard: 0, people: new Map(), on: true, turn: 10, voteFrom: 9, rpgOn: false, queue: [], vote: null, last: -1e9, users: new Map(), used: new Map(), blocked: new Set(), strikes: new Map(), muted: new Map(), working: 0, status: {}, stage: null, note: "", count: 0,
-      chaos: 0, storm: 0, stormNext: 0, scores: new Map(), recent: new Map(), times: [], commands: 0, drawn: 0, wins: 0, losses: 0, melts: 0, game: null, ideas: [], dreaming: 0, talking: false, first: 0, scenes: [], sceneEnd: 0, busy: -1e9, rpgUntil: 0, banned: 0, cast: CAST, bosses: BOSSES, fights: [], raids: [], later: [], laterNext: 0, fair: false, doubts: new Map(), goal: null, hostOn: false, hostNext: 0, quiet: now() });
+      chaos: 0, storm: 0, stormNext: 0, scores: new Map(), recent: new Map(), times: [], commands: 0, drawn: 0, wins: 0, losses: 0, melts: 0, game: null, ideas: [], dreaming: 0, talking: false, first: 0, scenes: [], sceneEnd: 0, busy: -1e9, rpgUntil: 0, banned: 0, cast: CAST, bosses: BOSSES, fights: [], raids: [], later: [], laterNext: 0, fair: false, doubts: new Map(), aiOn: true, offline: () => false, owners: new Set(), since: new Map(), newcomers: new Map(), waveEnd: 0, raidAt: -1e9, tricks: new Map(), adverts: new Map(), goal: null, hostOn: false, hostNext: 0, quiet: now() });
     this.send = (m) => { if ((m.type === "effect" && !m.quiet) || ["dream", "scene", "say", "slots", "puppet"].includes(m.type)) { this.busy = this.now(); this.rpgUntil = 0; } send(m); };
     const kept = this.memory; kept.dreams ||= {}; kept.best ||= 0; kept.made ||= {}; kept.puppets ||= {};
     for (const [k, p] of Object.entries(kept.puppets)) if (dirty(k) || dirty(p.puppet?.name || "") || dirty(p.puppet?.line || "")) delete kept.puppets[k];
@@ -46,7 +47,7 @@ export class Chat {
     const now = this.now(); this.times = this.times.filter((t) => now - t < 60000);
     return { chaos: Math.round(this.chaos), storm: this.storm > now, commands: this.commands, people: this.recent.size, rate: this.times.length, drawn: this.drawn, dreams: Object.keys(this.memory.dreams).length, wins: this.wins, losses: this.losses, melts: this.melts, best: this.memory.best, goal: this.goal && { n: Math.min(this.goal.n, this.goal.of), of: this.goal.of }, top: [...this.scores.values()].sort((a, b) => b.points - a.points).slice(0, 3) };
   }
-  state() { return { type: "chat", on: this.on, channel: this.channel, turn: this.turn, rpgOn: this.rpgOn, hostOn: this.hostOn, status: this.status, note: this.note, stats: this.stats(), banned: this.banned, rpg: { ...this.rpg.view(), show: this.rpgShown() }, game: this.game?.k, dreaming: (this.ideas.find((i) => i.busy) || this.fights.find((f) => f.busy))?.user, stage: this.stage && { name: this.stage.name, user: this.stage.user }, vote: this.vote && { a: this.vote.a.puppet.name, b: this.vote.b.puppet.name, votes: this.tally(), left: Math.max(0, Math.ceil((this.vote.end - this.now()) / 1000)) }, queue: this.queue.map((q) => ({ id: q.id, user: q.user, ask: q.ask, name: q.puppet?.name, state: q.puppet ? "ready" : q.drawing ? "drawing" : "waiting" })) }; }
+  state() { return { type: "chat", on: this.on, channel: this.channel, turn: this.turn, rpgOn: this.rpgOn, hostOn: this.hostOn, ai: { on: this.aiOn, offline: this.offline(), crowded: this.crowded(), ...this.usage?.() }, status: this.status, note: this.note, stats: this.stats(), banned: this.banned, rpg: { ...this.rpg.view(), show: this.rpgShown() }, game: this.game?.k, dreaming: (this.ideas.find((i) => i.busy) || this.fights.find((f) => f.busy))?.user, stage: this.stage && { name: this.stage.name, user: this.stage.user }, vote: this.vote && { a: this.vote.a.puppet.name, b: this.vote.b.puppet.name, votes: this.tally(), left: Math.max(0, Math.ceil((this.vote.end - this.now()) / 1000)) }, queue: this.queue.map((q) => ({ id: q.id, user: q.user, ask: q.ask, name: q.puppet?.name, state: q.puppet ? "ready" : q.drawing ? "drawing" : "waiting" })) }; }
   tell() { this.send(this.state()); }
   tally() { const v = [0, 0]; for (const x of this.vote?.votes.values() || []) v[x - 1]++; return v; }
   /** Counts a command that did something. The meter fills more slowly when many people play. */
@@ -72,17 +73,18 @@ export class Chat {
   }
   effect(name, user, quiet) { this.send({ type: "effect", order: name, user, quiet }); }
 
-  message({ platform, user, text, mod, as }) {
+  message({ platform, user, text, mod, owner, as }) {
     if (!this.on || !this.live() || !user || typeof text !== "string") return;
     if (HELPERS.test(user)) return; // chat bots post the menu, they do not play
     const key = as || `${platform}:${user.toLowerCase()}`, now = this.now(), t = text.trim();
-    if (!as) { this.heard++; } if (!this.people.has(key)) this.people.set(key, this.people.size + 1);
+    if (!as) { this.heard++; } if (!this.people.has(key)) { this.people.set(key, this.people.size + 1); this.since.set(key, now); } if (owner) this.owners.add(key);
     if (this.blocked.has(key)) return;
     if (slur(t) || (/^\s*!/.test(t) && hateful(t)) || slur(user)) { // filters make mistakes: the first time costs five minutes, the second time the evening. The words go into the log on this computer so that a mistake can be found.
       const strike = (this.strikes.get(key) || 0) + (slur(user) ? 2 : 1); this.strikes.set(key, strike); this.log("hate", { strike, text: t.slice(0, 200), viewer: this.people.get(key), platform });
       if (strike > 1) return this.ban(key, this.people.get(key), platform); this.muted.set(key, now + 300000); return this.clear(key);
     }
     if (now < (this.muted.get(key) || 0)) return;
+    if (/^!/.test(t) && !this.owners.has(key) && advert(t)) return this.advert(key, showable(user));
     this.rpg.seen(key);
     const viewer = this.people.get(key), name = showable(user), drop = (why, ask) => { this.log("dropped", { why, ask, viewer, platform }); if (why === "word filter" && now > (this.used.get(`nope|${key}`) || 0)) { this.used.set(`nope|${key}`, now + 20000); this.nope(key, name, "refused: word filter"); } if (/^one /.test(why) && now > (this.used.get(`slow|${key}`) || 0)) { this.used.set(`slow|${key}`, now + 15000); const s = Math.ceil((Math.max(/idea/.test(why) ? 0 : this.users.get(key) || 0, /idea/.test(why) ? this.used.get(`dream|${key}`) || 0 : 0) - now) / 1000); this.send({ type: "nope", soft: true, user: name, text: "ONE AT A TIME PLEASE", tip: s > 0 ? `TRY AGAIN IN ${s} SECONDS` : "YOUR LAST ONE IS COMING" }); } };
     const wait = (what, secs) => { const k = `${what}|${key}`; if (now < (this.used.get(k) || 0)) return true; this.used.set(k, now + secs * 1000); return false; };
@@ -169,9 +171,9 @@ export class Chat {
     if (now < (this.users.get(key) || 0) || this.queue.filter((q) => q.key === key).length >= 2) return drop("one wish at a time", ask);
     if (this.queue.some((q) => q.ask === ask)) return drop("already waiting", ask);
     if (this.queue.length >= 12) return drop("queue full", ask);
+    const old = this.known(ask) || (this.gate(key) && this.known(ask, true)); if (!old && !this.may(key, name, drop, ask)) return;
     this.users.set(key, now + this.pace(12)); this.score(key, name, 3, 4);
     this.log("wish", { ask, viewer, platform, waiting: this.queue.length });
-    const old = this.known(ask);
     this.queue.push({ at: now, id: ++this.count, key, user: name, ask, puppet: old, loses: 0 });
     this.tell(); this.work();
   }
@@ -183,6 +185,7 @@ export class Chat {
     if (dirty(words) || dirty(idea)) return drop("word filter", idea);
     if (now < (this.used.get(`dream|${key}`) || 0)) return drop("one idea at a time", idea);
     if (this.ideas.length >= 10 || this.ideas.some((i) => i.idea === idea)) return drop("queue full", idea);
+    if (!this.may(key, name, drop, idea)) return;
     this.used.set(`dream|${key}`, now + this.pace(10)); this.log("idea", { idea, viewer, platform }); this.ideas.push({ idea, as: as && idea === as && /[a-z]{3}/.test(as) ? as : null, user: name, key, at: now }); this.tell(); this.invent();
   }
   // ---- Complex commands ----
@@ -206,6 +209,7 @@ export class Chat {
     if (dirty(words) || dirty(idea)) return drop("word filter", idea);
     if (now < (this.used.get(`dream|${key}`) || 0)) return drop("one idea at a time", idea);
     if (this.ideas.length >= 10 || this.ideas.some((i) => i.idea === idea)) return drop("queue full", idea);
+    if (!this.may(key, name, drop, idea)) return;
     this.used.set(`dream|${key}`, now + this.pace(10)); this.log("idea", { idea, scene: true, make: as, viewer, platform }); this.ideas.push({ idea, scene: true, make: as, user: name, key, at: now }); this.tell(); this.invent();
   }
   /** A viewer's own command. The name belongs to whoever made it. */
@@ -245,6 +249,7 @@ export class Chat {
   /** Tells the stream that a wish did not work out, without showing what was asked. Hate gets no attention at all. A new try is allowed after 3 seconds. */
   nope(key, user, error) {
     if (/^refused/.test(error) && HATE.test(error)) return this.doubt(key);
+    if (/^refused/.test(error)) this.trick(key, error);
     const soon = this.now() + 3000, k = `dream|${key}`; if (this.users.get(key) > soon) this.users.set(key, soon); if (this.used.get(k) > soon) this.used.set(k, soon);
     if (this.blocked.has(key) || /suicid|self.?harm/i.test(error)) return;
     const [, list] = !/^refused/.test(error) ? [0, [["THE ARTIST DROPPED THE PEN", "PLEASE ASK AGAIN"], ["THE PAINT EXPLODED", "PLEASE ASK AGAIN"]]] : WHY.find(([r]) => r.test(error));
@@ -263,6 +268,7 @@ export class Chat {
   }
   async ask(rest, { key, name, viewer, platform, drop, wait }) {
     const q = plain(rest).replace(/[^a-z0-9' ?-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 90); if (q.length < 3) return drop("too short", q); if (dirty(rest) || dirty(q)) return drop("word filter", q);
+    if (!this.may(key, name, drop, q)) return;
     if (this.talking || this.now() < (this.used.get("ask") || 0) || wait("ask", 8)) return drop("too soon", "ask");
     this.talking = true; this.used.set("ask", this.now() + 3000); this.log("ask", { question: q, viewer, platform });
     try { const { say } = await this.reply(q, this.stage?.name || "MARIO"); if (dirty(say)) throw new Error("refused"); if (!this.blocked.has(key)) { this.score(key, name, 2, 3); this.send({ type: "say", user: name, text: say, what: "a question" }); } }
@@ -333,8 +339,10 @@ export class Chat {
     if (c.do === "host") { this.hostOn = !!c.value; this.hostNext = 0; this.keepHost?.(this.hostOn); }
     if (c.do === "try") return this.happening({ platform: "test", kind: c.value, user: "TEST VIEWER", count: { raid: 12, gift: 5, cheer: 100 }[c.value] });
     if (c.do === "rpg") { this.rpgOn = !!c.value; this.rpgUntil = this.rpgOn ? this.now() + 15000 : 0; this.keepRpg?.(this.rpgOn); }
+    if (c.do === "ai") { this.log("control", { do: "ai", value: !!c.value }); this.switchAi(!!c.value); }
+    if (c.do === "aioffline") { this.keepAiOffline?.(!!c.value); }
     if (c.do === "skip") return this.skip();
-    if (c.do === "pardon") { this.blocked.clear(); this.strikes.clear(); this.doubts.clear(); this.muted.clear(); this.banned = 0; this.log("control", { do: "pardon" }); }
+    if (c.do === "pardon") { this.blocked.clear(); this.strikes.clear(); this.doubts.clear(); this.tricks.clear(); this.adverts.clear(); this.muted.clear(); this.banned = 0; this.log("control", { do: "pardon" }); }
     const q = this.queue.find((x) => x.id === c.id);
     if (q && (c.do === "drop" || c.do === "block")) { if (c.do === "block") this.blocked.add(q.key); delete this.memory.puppets[q.ask]; this.queue = this.queue.filter((x) => x !== q && (c.do !== "block" || x.key !== q.key)); if (this.vote && (this.vote.a === q || this.vote.b === q)) this.vote = null; }
     if (c.do === "blockstage" && this.stage) { this.blocked.add(this.stage.key); return this.skip(); }
@@ -343,7 +351,7 @@ export class Chat {
 }
 
 // ---- Where the messages come from ----
-Object.assign(Chat.prototype, extras);
+Object.assign(Chat.prototype, extras, guard);
 /** Subs, gifts and raids, which Twitch itself announces in chat. */
 export function parseNotice(line) {
   const m = line.match(/^@(\S+) :tmi\.twitch\.tv USERNOTICE #\w+/); if (!m) return null;
@@ -366,18 +374,18 @@ export function parseKickEvent(e) {
 export function parseTwitch(line) {
   const m = line.match(/^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/); if (!m) return null;
   const tags = Object.fromEntries((m[1] || "").split(";").map((t) => t.split("="))), name = tags["display-name"] || m[2];
-  return { platform: "twitch", user: name, text: m[3], mod: tags.mod === "1" || /broadcaster/.test(tags.badges || ""), ...(+tags.bits > 0 ? { bits: +tags.bits } : {}) };
+  return { platform: "twitch", user: name, text: m[3], mod: tags.mod === "1" || /broadcaster/.test(tags.badges || ""), owner: /(?:^|,)broadcaster\//.test(tags.badges || ""), ...(+tags.bits > 0 ? { bits: +tags.bits } : {}) };
 }
 /** A YouTube chat message, as YouTube's own chat page gets it. */
 function parseYouTube(d) {
   const r = d?.addChatItemAction?.item, m = r?.liveChatTextMessageRenderer || r?.liveChatPaidMessageRenderer; if (!m) return null;
   const text = (m.message?.runs || []).map((x) => typeof x.text === "string" ? x.text : typeof x.emoji?.shortcuts?.[0] === "string" ? " " : typeof x.emoji?.emojiId === "string" ? x.emoji.emojiId : "").join("");
-  return { platform: "youtube", user: String(m.authorName?.simpleText || "").replace(/^@/, ""), text, mod: (m.authorBadges || []).some((b) => ["OWNER", "MODERATOR"].includes(b.liveChatAuthorBadgeRenderer?.icon?.iconType)), id: m.id, at: Math.floor(+m.timestampUsec / 1000) || 0 };
+  return { platform: "youtube", user: String(m.authorName?.simpleText || "").replace(/^@/, ""), text, mod: (m.authorBadges || []).some((b) => ["OWNER", "MODERATOR"].includes(b.liveChatAuthorBadgeRenderer?.icon?.iconType)), owner: (m.authorBadges || []).some((b) => b.liveChatAuthorBadgeRenderer?.icon?.iconType === "OWNER"), id: m.id, at: Math.floor(+m.timestampUsec / 1000) || 0 };
 }
 export function parseRelay(e) { // from the helper program
   let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return null; }
   if (e.event === "yt.action") return parseYouTube(d);
-  if (/ChatMessageEvent$/.test(e.event)) return { platform: "kick", user: d.sender?.username, text: String(d.content || ""), mod: (d.sender?.identity?.badges || []).some((b) => ["broadcaster", "moderator"].includes(b.type)) };
+  if (/ChatMessageEvent$/.test(e.event)) return { platform: "kick", user: d.sender?.username, text: String(d.content || ""), mod: (d.sender?.identity?.badges || []).some((b) => ["broadcaster", "moderator"].includes(b.type)), owner: (d.sender?.identity?.badges || []).some((b) => b.type === "broadcaster") };
   return null;
 }
 /** Twitch needs only a channel name. Kick needs a small helper program that offers its messages at /kick?since=N (see README). */

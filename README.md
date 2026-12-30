@@ -23,6 +23,14 @@ Keep the Chrome tab open while you stream: the game runs in it. "Restart from po
 
 `!become`, `!scene`, `!ask` and unknown words are drawn or written by an AI. For that you need [Claude Code](https://claude.com/claude-code) or Codex installed and signed in on the same computer. **It uses your account's allowance**, up to three effects or scenes, two drawings and one answer at the same time. Without it, all built-in effects, combos and games still work.
 
+What protects your allowance (`guard.mjs`):
+
+- With Streamlabs Desktop, only you can use the AI while the stream is off. "Let chat use the AI while I am offline" changes that. Without Streamlabs the program cannot know, so press "AI: ON" or close the page when you stop.
+- "AI: OFF" on the control page stops all AI use at once. Built-in commands, games and saved characters go on.
+- When ten new viewers ask for the AI within a minute (thirty after a raid), it is for five minutes only for people who have been here for three.
+- Every third attempt to give the AI orders costs that viewer five minutes of it, then ten, and so on. Web addresses and "follow somebody else" never reach it; three of those cost five minutes.
+- The control page counts requests and, with Codex, tokens. There is no hard limit, so look at it now and then.
+
 ### Kick
 
 Kick has no simple public way to read chat, so it needs a helper program of your own. Put its address in `config.json` as `"kickRelay": "http://localhost:8788"`. It has to answer `GET /kick?since=N` with `{"seq": 12, "status": "live", "events": [{"event": "ChatMessageEvent", "data": "{\"content\": \"!nuke\", \"sender\": {\"username\": \"someone\"}}"}]}`: the events after number N. `since=-1` only asks for the newest number.
