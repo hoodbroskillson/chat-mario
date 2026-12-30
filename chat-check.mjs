@@ -12,7 +12,9 @@ m("a", "1"); m("b", "2"); m("c", "2"); m("c", "2"); m("d", "!2"); ok("one vote e
 ok("the winner is shown", out.length === 2 && out[1].puppet.name === "WIZARD"); ok("the loser gets one more chance", chat.queue.length === 1);
 m("mod", "!skip"); ok("viewers cannot skip", out.length === 2); m("mod", "!skip", true); ok("moderators can", out.at(-1).type === "back"); go(6); ok("the next one follows in five seconds", out.at(-1).puppet?.name === "ANGRY DUCK");
 out = []; m("e", "!coins"); m("f", "!coins"); m("e", "!fire"); ok("effects cool down", out.length === 1 && out[0].order === "coins"); t += 2000; m("g", "!boom"); t += 7000; m("h", "!boom"); m("h2", "!nuke"); ok("flashes keep their distance", out.length === 2); t += 60000;
-let n = drew; m("x", "!become bad idea"); await rest(); ok("a refused wish disappears", drew === n + 1 && chat.queue.length === 0 && /refused/.test(chat.note));
+let n = drew; out.length = 0; m("x", "!become bad idea"); await rest(); { const no = out.find((o) => o.type === "nope"); ok("the stream hears about a refusal, without the wish", no && no.text.length <= 28 && no.tip.length <= 28 && !/bad idea/i.test(JSON.stringify(no))); }
+{ const was = out.length; for (const why of ["Hateful dictator", "Contains a slur"]) chat.nope("x", "X", `refused: ${why}`); ok("hate gets no attention", out.length === was); }
+ ok("a refused wish disappears", drew === n + 1 && chat.queue.length === 0 && /refused/.test(chat.note));
 n = drew; m("y", "!become GHOST"); await rest(); ok("the cast needs no drawing", drew === n && chat.queue[0].puppet.who === "ghost");
 for (let i = 0; i < 30; i++) m("raid" + i, "!become thing number " + i); await rest(); ok("a raid cannot run up the bill", chat.queue.length <= 12 && drew - n <= 2);
 chat.command({ do: "block", id: chat.queue[1].id }); const gone = chat.blocked.size; ok("block works", gone === 1);

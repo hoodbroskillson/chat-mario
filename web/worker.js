@@ -59,7 +59,7 @@ onmessage = async ({ data: d }) => {
   try {
     if (d.type === "boot") { rom = d.rom; await boot(); if (d.skip) moment ? resume() : skip = true; postMessage({ type: "ready" }); if (ready) postMessage({ type: "live" }); }
     if (d.type === "music") { music = d.on; if (feed) feed.band.on = d.on; }
-    if (d.type === "chat") { crowd = d; if (stage) { stage.chat = d.on; stage.vote = d.vote; stage.rpg = d.rpg; stage.noRpg = !d.rpg; stage.stats = d.stats; best = Math.max(best, d.stats?.best || 0); stage.best = best; } }
+    if (d.type === "chat") { crowd = d; if (stage) { stage.chat = d.on; stage.vote = d.vote; stage.rpg = d.rpg; stage.noRpg = !d.rpg; stage.drawing = d.drawing; stage.stats = d.stats; best = Math.max(best, d.stats?.best || 0); stage.best = best; } }
     if (!stage) return;
     if (d.type === "skip" && !ready) moment ? (resume(), postMessage({ type: "live" })) : skip = true;
     const did = (what) => { stage.score++; recent = [`${d.user} - ${what}`.toUpperCase(), ...recent].slice(0, 3); };
@@ -70,6 +70,7 @@ onmessage = async ({ data: d }) => {
     }
     if (d.type === "dream") { const x = d.dream; stage.dream = { d: x, at: stage.n }; for (const k of [x.body, x.camera, x.tint]) if (k) stage.do(k, d.user); if (x.big) stage.big = { text: x.big, until: stage.n + 90 }; if (x.say) stage.say(x.say); did(x.title); sent(x.title); play(x.sound); }
     if (d.type === "scene") { stage.play(d.scene, d.user); if (d.scene) { did(d.scene.title); sent(d.scene.title); } }
+    if (d.type === "nope") { stage.nope = { user: d.user, text: d.text, tip: d.tip, until: stage.n + 330 }; stage.big = { text: "NOPE", until: stage.n + 80 }; play("sad"); }
     if (d.type === "rpgsound") play({ level: "coin", boss: "power", lost: "sad" }[d.what]);
     if (d.type === "say") { stage.say(d.text); did(d.what); sent(d.what); play("bell"); }
     if (d.type === "slots") { stage.slots = { at: stage.n, reels: d.reels, win: d.win }; did("slots"); play("coin"); if (d.win) setTimeout(() => play("power"), 3000); }

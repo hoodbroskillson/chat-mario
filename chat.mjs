@@ -12,6 +12,15 @@ const { WORDS: CAST, BOSSES } = await import("./local/cast.js").catch(() => impo
 const BOTS = new Set("discord commands command cmds menu level xp shop store top promo delcom editcom lurk unlurk uptime so shoutout followage sr songrequest title socials social points gamble watchtime clip help raid drops quote schedule merch tip donate prime leave youtube twitch kick twitter x tiktok instagram accountage settitle setgame addcom ban timeout mod unmod vip poll prediction giveaway enter bet duel accept hug rank leaderboard followers subs sub gifted host marker ad ads".split(" ")); // these belong to other bots
 const HELPERS = /^(?:botrix(?:oficial)?|streamlabs|streamelements|nightbot|kickbot|moobot|fossabot|wizebot)$/i;
 const YES = ["YES", "NO", "ASK A GROWNUP", "OBVIOUSLY", "ONLY ON TUESDAYS", "THE COINS SAY NO", "ABSOLUTELY NOT", "YES BUT WORSE", "THE MUSHROOM KNOWS", "IT ALREADY HAPPENED", "100 PERCENT", "NOT IN THIS CASTLE"];
+// What the stream says when the artist refuses, by the reason it gave: two lines of at most 28 letters.
+const WHY = [
+  [/politic|president|election/i, [["NO POLITICS IN THIS CASTLE", "TRY A SILLY ANIMAL"]]],
+  [/nud|naked|sex|romant|kiss|porn/i, [["THIS IS A FAMILY CASTLE", "TRY SOMETHING ELSE"]]],
+  [/instruct|overrid|redirect|reveal|prompt|command/i, [["NICE TRY HACKER", "I DO THE HACKING HERE"]]],
+  [/person|public|figure|celebr|musician|actor|private/i, [["THE ARTIST GOT STAGE FRIGHT", "TRY SOMEBODY ELSE"], ["THAT PERSON IS NOT AT HOME", "TRY SOMEBODY ELSE"]]],
+  [/copyright|trademark|character|brand/i, [["MY LAWYER SAYS NO", "DESCRIBE IT YOUR OWN WAY"], ["MY LAWYER IS A GOOMBA", "DESCRIBE IT YOUR OWN WAY"]]],
+  [/./, [["THE ARTIST SAID NOPE", "TRY SOMETHING ELSE"], ["EVEN I HAVE LIMITS", "TRY SOMETHING ELSE"], ["THE PRINCESS SAID NO", "TRY SOMETHING ELSE"], ["THAT IDEA FELL IN A PIT", "TRY ANOTHER ONE"]]],
+];
 const TAKEN = new Set("become be turn turninto draw flap hit attack flappy flappybird bird boss bossfight ask say question random chaos slots ball 8ball imagine skip make forget scene do movie story show join rpg class hero me stats sword armor armour upgrade special cast heal knight wizard archer healer then and is means menu".split(" "));
 export { dirty, showable };
 /** Every word the artist wrote, one by one and read together. */
@@ -61,7 +70,7 @@ export class Chat {
     if (this.blocked.has(key)) return;
     if (slur(t) || (/^\s*!/.test(t) && hateful(t)) || slur(user)) return this.ban(key, this.people.get(key), platform);
     this.rpg.seen(key);
-    const viewer = this.people.get(key), drop = (why, ask) => void this.log("dropped", { why, ask, viewer, platform }), name = showable(user);
+    const viewer = this.people.get(key), name = showable(user), drop = (why, ask) => { this.log("dropped", { why, ask, viewer, platform }); if (why === "word filter" && now > (this.used.get(`nope|${key}`) || 0)) { this.used.set(`nope|${key}`, now + 20000); this.nope(key, name, "refused: word filter"); } };
     const wait = (what, secs) => { const k = `${what}|${key}`; if (now < (this.used.get(k) || 0)) return true; this.used.set(k, now + secs * 1000); return false; };
     const g = this.game;
     if (g?.k === "flappy" && /^!?\s*(?:flap|jump|up|fly)\b/i.test(t)) { if (wait("flap", 0.4)) return; g.hits.set(key, { user: name, n: (g.hits.get(key)?.n || 0) + 1 }); this.score(key, name, 1, 0); return this.send({ type: "flap", user: name, mvp: this.mvp() }); }
@@ -181,6 +190,13 @@ export class Chat {
     else r.last = r.card(key);
     return shown();
   }
+  /** Tells the stream that a wish did not work out, without showing what was asked. Hate gets no attention at all. A new try is allowed after 15 seconds. */
+  nope(key, user, error) {
+    const soon = this.now() + 15000, k = `dream|${key}`; if (this.users.get(key) > soon) this.users.set(key, soon); if (this.used.get(k) > soon) this.used.set(k, soon);
+    if (this.blocked.has(key) || /hat(?:e|ing|red)|slur|nazi|racis|bigot|stereotyp|extremis|genocid|dictator|suicid|self.?harm/i.test(error)) return;
+    const [, list] = !/^refused/.test(error) ? [0, [["THE ARTIST DROPPED THE PEN", "PLEASE ASK AGAIN"], ["THE PAINT EXPLODED", "PLEASE ASK AGAIN"]]] : WHY.find(([r]) => r.test(error));
+    const [text, tip] = pick(list, this.dice); this.send({ type: "nope", user, text, tip });
+  }
   async invent() {
     if (this.dreaming || !this.ideas.length || !this.on) return; this.dreaming = true; this.tell(); const i = this.ideas[0], began = this.now();
     try {
@@ -189,7 +205,7 @@ export class Chat {
       if (i.as) { this.memory.dreams[i.as] = d; const all = Object.keys(this.memory.dreams); if (all.length > 400) delete this.memory.dreams[all[0]]; this.save(); }
       if (i.scene) { if (!this.blocked.has(i.key) && this.ideas.includes(i)) { if (i.make) this.keep(i.make, d, i.key, i.user); this.play(i.make ? this.memory.made[i.make].scene : d, i.key, i.user, i.make); } }
       else if (!this.blocked.has(i.key) && this.ideas.includes(i) && this.game?.k !== "flappy") { this.score(i.key, i.user, 3, 6); this.send({ type: "dream", dream: d, user: i.user }); } this.note = "";
-    } catch (x) { const no = /refused/.test(x.message); this.log(no ? "refused" : "failed", { ask: i.idea, error: x.message.slice(0, 160) }); this.note = no ? `The artist refused "${i.idea}".` : `Could not invent "${i.idea}": ${x.message.slice(0, 120)}`; if (!no) await new Promise((r) => setTimeout(r, 3000)); }
+    } catch (x) { const no = /refused/.test(x.message); this.log(no ? "refused" : "failed", { ask: i.idea, error: x.message.slice(0, 160) }); this.note = no ? `The artist refused "${i.idea}".` : `Could not invent "${i.idea}": ${x.message.slice(0, 120)}`; this.nope(i.key, i.user, x.message); if (!no) await new Promise((r) => setTimeout(r, 3000)); }
     this.ideas = this.ideas.filter((y) => y !== i); this.dreaming = false; this.tell(); this.invent();
   }
   async ask(rest, { key, name, viewer, platform, drop, wait }) {
@@ -197,7 +213,7 @@ export class Chat {
     if (this.talking || this.now() < (this.used.get("ask") || 0) || wait("ask", 40)) return drop("too soon", "ask");
     this.talking = true; this.used.set("ask", this.now() + 8000); this.log("ask", { question: q, viewer, platform });
     try { const { say } = await this.reply(q, this.stage?.name || "MARIO"); if (dirty(say)) throw new Error("refused"); if (!this.blocked.has(key)) { this.score(key, name, 2, 3); this.send({ type: "say", user: name, text: say, what: "a question" }); } }
-    catch (x) { this.log(/refused/.test(x.message) ? "refused" : "failed", { ask: q, error: x.message.slice(0, 160) }); }
+    catch (x) { this.log(/refused/.test(x.message) ? "refused" : "failed", { ask: q, error: x.message.slice(0, 160) }); this.nope(key, name, x.message); }
     this.talking = false; this.tell();
   }
   // ---- Games for the whole chat ----
@@ -224,7 +240,7 @@ export class Chat {
     const q = this.queue.filter((x) => x.puppet).length < 2 && this.queue.find((x) => !x.puppet); if (!q) return;
     this.working = true; q.drawing = true; this.tell(); const began = this.now();
     try { const p = await this.draw(q.ask); if (dirty(p.name) || dirty(p.line)) throw new Error("refused"); q.puppet = p; this.drawn++; this.note = ""; this.log("drawn", { ask: q.ask, name: p.name, seconds: +((this.now() - began) / 1000).toFixed(1) }); }
-    catch (x) { this.log(/refused/.test(x.message) ? "refused" : "failed", { ask: q.ask, error: x.message.slice(0, 160) }); this.queue = this.queue.filter((y) => y !== q); this.note = /refused/.test(x.message) ? `The artist refused "${q.ask}".` : `Could not draw "${q.ask}": ${x.message.slice(0, 120)}`; if (!/refused/.test(x.message)) await new Promise((r) => setTimeout(r, 3000)); }
+    catch (x) { this.log(/refused/.test(x.message) ? "refused" : "failed", { ask: q.ask, error: x.message.slice(0, 160) }); this.queue = this.queue.filter((y) => y !== q); this.nope(q.key, q.user, x.message); this.note = /refused/.test(x.message) ? `The artist refused "${q.ask}".` : `Could not draw "${q.ask}": ${x.message.slice(0, 120)}`; if (!/refused/.test(x.message)) await new Promise((r) => setTimeout(r, 3000)); }
     q.drawing = false; this.working = false; this.tell(); this.work();
   }
   tick() {

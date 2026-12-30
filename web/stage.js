@@ -27,6 +27,8 @@ export class Stage {
   }
   words(n) { // two lines of at most 28 letters: its line, then how to join in
     const t = n - this.line.at, all = this.line.text;
+    if (this.nope?.until > n) return [`SORRY ${this.nope.user}`, this.nope.tip, this.nope.text];
+    if (this.drawing && (t < 0 || t > all.length * 4 + 60)) return [`DRAWING FOR ${this.drawing}`, "", "", true];
     if (t > all.length * 4 + 200 && this.chat) { const h = HINTS.filter(([a]) => !this.noRpg || !a.includes("RPG")); return h[Math.floor(n / 220) % h.length]; }
     const cut = all.length <= 28 ? all.length : Math.max(1, all.lastIndexOf(" ", 28)), shown = Math.max(0, (t >> 2) + 1), pad = (x, from) => x.slice(0, Math.max(0, shown - from)).padEnd(x.length);
     return [pad(all.slice(0, cut), 0), pad(all.slice(cut).trim().slice(0, 28), cut + 1)];
@@ -70,7 +72,7 @@ export class Stage {
     if (full?.[0] === "crash") { // a joke, not a crash
       pal.fill(0x12); pal[13] = 0x30; const say = [["FATAL ERROR", 5], ["CHAT HAS BROKEN THE NES", 8], [`CAUSED BY ${full[1].user || "CHAT"}`.slice(0, 30), 11], [`AT ADDRESS ${(0x8000 + (full[1].at * 77 & 0x7fff)).toString(16)}`, 13], ["PLEASE BLOW INTO CARTRIDGE", 17]]; say.forEach(([t, y], i) => { if (ft > i * 40) mid(t, y); }); if (ft > 330) mid("JUST KIDDING. OR AM I", 22); return this.done(T, A, pal); }
     if (this.bird) return this.flappy(cell, text, mid, huge, pal, end);
-    if (this.rpg?.show && !this.boss && !this.scene && !full) { drawRpg({ cell, text, mid, put, pal, n }, this.rpg, this.cast, this); if (n - this.flashAt < 4) for (const i of [1, 2, 3, 5, 6, 7, 9, 10, 11]) pal[i] = 0x30; return end(); }
+    if (this.rpg?.show && !this.drawing && !(this.nope?.until > n) && !this.boss && !this.scene && !full) { drawRpg({ cell, text, mid, put, pal, n }, this.rpg, this.cast, this); if (n - this.flashAt < 4) for (const i of [1, 2, 3, 5, 6, 7, 9, 10, 11]) pal[i] = 0x30; return end(); }
 
     // The status line: points for what chat does, and the chaos meter.
     text(short(this.puppet.name), 3, 2); text(String(this.score * 100).padStart(6, "0"), 3, 3); text("×" + String(this.coins % 100).padStart(2, "0"), 13, 3); text("WORLD", 17, 2); text("1-2", 18, 3); text("CHAOS", 24, 2);
@@ -122,7 +124,10 @@ export class Stage {
     // Below the ground: a fight, a vote, or what the character says.
     if (this.boss) { const b = this.boss, k = Math.ceil(28 * Math.max(0, b.hp) / b.max); if (b.over) mid(b.over, 25); else { for (let i = 0; i < 28; i++) cell(2 + i, 25, i < k ? E + (k < 9 ? 3 : 2) : 0x28, 3, true); } mid(b.over ? (b.mvp ? `MVP ${b.mvp}` : "TRY AGAIN") : n % 240 < 120 || !b.last ? `TYPE !HIT   ${b.left} SECONDS` : `${b.last} HIT FOR ${b.dmg}`, 27); }
     else if (this.vote) { const v = this.vote, row = (i, name) => `${i + 1} ${name}`.slice(0, 22).padEnd(24) + String(v.votes[i]).padStart(4); mid(`TYPE 1 OR 2 IN CHAT${String(v.left).padStart(9)}`, 25); mid(row(0, v.a), 26); mid(row(1, v.b), 27); }
-    else { const [a, b] = this.words(n); mid(a, 25); mid(b, 27); }
+    else {
+      const [a, b, between, busy] = this.words(n); mid(a.slice(0, 28), 25); mid(b, 27); if (between) mid(between, 26);
+      if (busy) { const at = Math.abs((n >> 2) % 44 - 22); for (let i = 0; i < 28; i++) cell(2 + i, 27, i >= at && i < at + 6 ? E + 2 : 0x28, 3, true); } // a wish is on the drawing board
+    }
     if (full?.[0] === "blackhole") this.swallow(T, A, ft, full[1].T);
     if (n - this.flashAt < 4) for (const i of [1, 2, 3, 5, 6, 7, 9, 10, 11]) pal[i] = 0x30;
     return end();

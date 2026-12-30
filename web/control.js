@@ -30,7 +30,7 @@ const crowd = new EventSource("chat");
 crowd.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.type === "rpgsound" && !$("rpg").checked) return;
-  if (["effect", "dream", "scene", "rpgsound", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
+  if (["effect", "dream", "scene", "rpgsound", "nope", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
   if (m.type === "back" && live) post({ type: "puppet", puppet: puppets.mario });
   if (m.type === "puppet" && live) { const p = m.puppet.who ? puppets[m.puppet.who] : m.puppet; post({ type: "puppet", puppet: p, user: m.user }); say(`${p.name}, sent by ${m.user}.`); }
   if (m.type !== "chat") return;
