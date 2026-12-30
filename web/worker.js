@@ -37,7 +37,8 @@ function step() {
   if (ready) { const r = e.reads(); stuck = r === last ? stuck + 1 : 0; last = r; if (stuck > 40 && moment) { crashes++; resume(); } }
 }
 function show(audio) {
-  const px = new Uint8Array(e.memory.buffer, e.pixels(), 61440), n = audio.length, info = new TextEncoder().encode(JSON.stringify({ live: ready, sent, frame: e.frames(), name: stage.puppet.name, chat: crowd.on, drawing: crowd.drawing, stats: crowd.stats, recent, pc: e.pc(), ram: ready ? [...new Uint8Array(e.memory.buffer, e.ram() + (e.pc() & 0x7f8), 8)] : [], active: ready ? stage.active() : [], bird: stage.bird?.score,  bytes: ready ? [...packet.slice(0, 24)] : [], gaps: late, crashes }));
+  for (const c of stage.cues.splice(0)) { if (c.order === "music") { feed.band.change(); music = feed.band.on = true; } else if (c.order) feed.band.pace(c.order === "fast" ? 1.8 : 0.5, 14); if (c.sound) feed.band.play(c.sound); }
+  const px = new Uint8Array(e.memory.buffer, e.pixels(), 61440), n = audio.length, info = new TextEncoder().encode(JSON.stringify({ live: ready, sent, frame: e.frames(), name: stage.puppet.name, chat: crowd.on, drawing: crowd.drawing, stats: crowd.stats, recent, pc: e.pc(), ram: ready ? [...new Uint8Array(e.memory.buffer, e.ram() + (e.pc() & 0x7f8), 8)] : [], active: ready ? stage.active() : [], rpg: crowd.rpg && { ...crowd.rpg, heroes: crowd.rpg.heroes.slice(0, 6) }, bird: stage.bird?.score,  bytes: ready ? [...packet.slice(0, 24)] : [], gaps: late, crashes }));
   const b = new Uint8Array(4 + info.length + (4 - info.length % 4) % 4 + 61440 + n * 2), pad = b.length - 61440 - n * 2;
   new DataView(b.buffer).setUint32(0, info.length, true); b.set(info, 4); b.set(px, pad); b.set(new Uint8Array(audio.buffer, audio.byteOffset, n * 2), pad + 61440);
   if (out.readyState === 1 && out.bufferedAmount < 400000) out.send(b);
@@ -56,7 +57,7 @@ onmessage = async ({ data: d }) => {
   try {
     if (d.type === "boot") { rom = d.rom; await boot(); if (d.skip) moment ? resume() : skip = true; postMessage({ type: "ready" }); if (ready) postMessage({ type: "live" }); }
     if (d.type === "music") { music = d.on; if (feed) feed.band.on = d.on; }
-    if (d.type === "chat") { crowd = d; if (stage) { stage.chat = d.on; stage.vote = d.vote; stage.stats = d.stats; best = Math.max(best, d.stats?.best || 0); stage.best = best; } }
+    if (d.type === "chat") { crowd = d; if (stage) { stage.chat = d.on; stage.vote = d.vote; stage.rpg = d.rpg; stage.stats = d.stats; best = Math.max(best, d.stats?.best || 0); stage.best = best; } }
     if (!stage) return;
     if (d.type === "skip" && !ready) moment ? (resume(), postMessage({ type: "live" })) : skip = true;
     const did = (what) => { stage.score++; recent = [`${d.user} - ${what}`.toUpperCase(), ...recent].slice(0, 3); };
@@ -66,6 +67,8 @@ onmessage = async ({ data: d }) => {
       const sound = stage.do(d.order, d.user); if (!d.quiet) { did(d.order); sent(d.order); } play(sound);
     }
     if (d.type === "dream") { const x = d.dream; stage.dream = { d: x, at: stage.n }; for (const k of [x.body, x.camera, x.tint]) if (k) stage.do(k, d.user); if (x.big) stage.big = { text: x.big, until: stage.n + 90 }; if (x.say) stage.say(x.say); did(x.title); sent(x.title); play(x.sound); }
+    if (d.type === "scene") { stage.play(d.scene, d.user); if (d.scene) { did(d.scene.title); sent(d.scene.title); } }
+    if (d.type === "rpgsound") play({ level: "coin", boss: "power", lost: "sad" }[d.what]);
     if (d.type === "say") { stage.say(d.text); did(d.what); sent(d.what); play("bell"); }
     if (d.type === "slots") { stage.slots = { at: stage.n, reels: d.reels, win: d.win }; did("slots"); play("coin"); if (d.win) setTimeout(() => play("power"), 3000); }
     if (d.type === "boss") { if (d.boss && !stage.boss) play("alarm"); if (d.boss?.dmg && d.boss.hits !== stage.boss?.hits) { d.boss.hitAt = stage.n; play(d.boss.dmg > 4 ? "boom" : "drum"); } else if (d.boss) d.boss.hitAt = stage.boss?.hitAt ?? -99; if (d.boss?.over && !stage.boss?.over) play(d.boss.hp <= 0 ? "power" : "sad"); stage.boss = d.boss; }

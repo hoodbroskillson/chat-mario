@@ -9,5 +9,11 @@ CHAT GAMES: !flappy starts Flappy Mario and everyone flaps with !flap | !boss st
 3
 BREAK THE GAME: !ufo !melt !huge !clones !explode !tornado !blackhole !nuke !corrupt !roll !gameboy !tetris !party !random !chaos. Fill the chaos meter together for a MELTDOWN!
 
+4
+IDLE RPG: type !join knight (or wizard, archer, healer) and your hero fights by itself, even earning gold while you are away. Then !hero !sword !armor !special, and !rpg to see it.
+
+5
+MAKE YOUR OWN: !huge spin then nuke mixes commands | !scene a cow falls on mario makes anything you describe | !make doom is huge then nuke gives you your own command, !doom
+
 Reply for a !menu command
-MARIO MENU: !become anything | ! and any word | !flappy + !flap | !boss + !hit | !ask !8ball !slots | !ufo !melt !huge !tornado !blackhole !nuke !corrupt !gameboy !random !chaos
+MARIO MENU: !become anything | ! and any word | !scene + what happens | !huge spin then nuke | !make doom is huge then nuke | !join (idle RPG) | !flappy + !flap | !boss + !hit | !ask !8ball !slots | !ufo !melt !huge !tornado !blackhole !nuke !corrupt !gameboy !random !chaos

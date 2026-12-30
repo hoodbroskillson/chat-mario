@@ -15,6 +15,10 @@ The game file is expected at `../Super Mario Bros. (World).nes` (or set `MIC_ROM
 - `!become a sad toaster` draws a new character. `1` or `2` votes when two are waiting.
 - Any of the built-in effects in `web/commands.js` (`!ufo !melt !huge !clones !tornado !blackhole !nuke !corrupt !roll !gameboy !tetris` and so on, with nicknames).
 - `!` and any other word, or `!imagine a cheese storm`: the artist invents an effect in about 8 seconds. Single words are kept in `kept.json` and work instantly from then on. Delete a line there to forget one.
+- Combos: `!huge spin then nuke`. Words side by side happen together, `then` or a comma means afterwards (up to six steps). Typed effects that viewers invented work in it too.
+- `!scene a cow falls on mario and explodes` (or four and more words after an unknown command): the artist writes a scene of two to six steps in about 10 seconds (`scene.txt`).
+- `!make doom is huge then nuke` (or a description) saves a new command, `!doom`. It belongs to its maker, ten each. `!forget doom` deletes it (its maker or a moderator).
+- Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
 - `!flappy`, then `!flap`: the whole chat is one bird. It sinks slowly because viewers see the stream late. The record is kept.
 - `!boss`, then `!hit`: 75 seconds, its health grows with the number of players.
 - `!ask` a question, `!8ball`, `!slots`, `!random`, `!chaos`.
@@ -25,7 +29,7 @@ Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: 
 
 - `chat.mjs` reads Twitch without a login and gets Kick from the multichat's own helper (`Documents/Start Kick Relay.bat`, started if it is not running). `MIC_TWITCH`, `MIC_RELAY` and `MIC_NO_CHAT=1` change that.
 - One wish per viewer per minute, twelve waiting, at most two drawn ahead. One invented effect per viewer per 45 seconds, one question per 40 seconds. An effect per viewer every 4 seconds. At least 8 seconds between flashes that chat asks for.
-- Wishes pass a word filter, then the artist, which refuses hateful, sexual and real-person requests. No filter is perfect: keep a hand on "Skip and block".
+- Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. Whoever sends some is locked out of the game with everything they made, until "Let ... back in" on the control page. The artist refuses hidden hate, sexual and real-person requests as a second check. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
 - Wishes come from strangers, so Codex runs with its tools, connected apps and personal settings switched off, and an answer that used any tool is thrown away.
 
 ## After a stream
@@ -42,7 +46,7 @@ Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: 
 
 ## Checks
 
-- `node chat-check.mjs` chat rules and filter.
+- `node filter-check.mjs` hate filter, `node chat-check.mjs` chat rules, combos, scenes and the RPG.
 - `node check.mjs ROM OUTFOLDER` plays a made-up chat through the real engine and stops if the NES program crashes. `sheet.png` shows every command.
 
 Emulator only. Not tested on a console.

@@ -22,13 +22,13 @@ h1{margin:0;font-size:38px;line-height:44px;color:#fca02a}h2{margin:0;font-size:
 <div class="row"><div><small>COMMANDS</small><span id="commands">0</span></div><div><small>PLAYERS</small><span id="people">0</span></div><div><small>PER MINUTE</small><span id="rate">0</span></div><div><small>MELTDOWNS</small><span id="melts">0</span></div></div></div>
 <div id="low"><div id="try"></div>
 <div id="now"></div>
-<div class="two"><div><h2>TOP PLAYERS</h2><div id="top"></div></div><div><h2>JUST NOW</h2><div id="recent"></div></div></div>
+<div class="two"><div><h2>TOP PLAYERS</h2><div id="top"></div></div><div><h2 id="second">JUST NOW</h2><div id="recent"></div></div></div>
 <div class="row"><div><small>DRAWN</small><span id="drawn">0</span></div><div><small>INVENTED</small><span id="dreams">0</span></div><div><small>BOSS WINS</small><span id="wins">0-0</span></div><div><small>BEST FLAP</small><span id="best">0</span></div></div></div></div>
 <script type="module">
 import { makeScreen } from "./screen.js";
 const how = new URLSearchParams(location.search), $ = (i) => document.getElementById(i), side = $("side"), low = $("low"), sheet = $("sheet"); side.classList.toggle("tall", !how.has("chat"));
 const fit = () => { const v = innerHeight > innerWidth; document.body.classList.toggle("v", v); if (v) sheet.append(low); else side.append(low); if (!v) low.style.cssText = "display:flex;flex-direction:column;gap:14px"; else low.style.cssText = ""; sheet.style.transform = `scale(${Math.min(innerWidth / (v ? 1080 : 1920), innerHeight / (v ? 1920 : 1080))})`; }; onresize = fit; fit();
-const TRY = ["!BECOME A SAD TOASTER", "! AND ANY WORD YOU LIKE", "!FLAPPY AND THEN !FLAP", "!BOSS AND THEN !HIT", "!ASK ME ANYTHING", "!BLACKHOLE", "!UFO", "!CHAOS", "!TORNADO", "!NUKE", "!MELT", "!SLOTS", "!ROLL", "!TETRIS", "!GAMEBOY", "!CLONES"];
+const TRY = ["!JOIN THE IDLE RPG", "!HUGE SPIN THEN NUKE", "!SCENE A COW FALLS ON MARIO", "!MAKE DOOM IS HUGE THEN NUKE", "!BECOME A SAD TOASTER", "! AND ANY WORD YOU LIKE", "!FLAPPY AND THEN !FLAP", "!BOSS AND THEN !HIT", "!ASK ME ANYTHING", "!BLACKHOLE", "!UFO", "!CHAOS", "!TORNADO", "!NUKE", "!MELT", "!SLOTS", "!ROLL", "!TETRIS", "!GAMEBOY", "!CLONES"];
 const audio = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" }); onclick = () => audio.resume(); audio.resume();
 const lines = (el, list) => { const k = list.join("\n"); if (el.dataset.k !== k) { el.dataset.k = k; el.replaceChildren(...list.map((t) => Object.assign(document.createElement("div"), { textContent: t }))); } }, put = (id, v) => { v = String(v); if ($(id).textContent !== v) $(id).textContent = v; }, hex = (v, n) => v.toString(16).toUpperCase().padStart(n, "0");
 const bars = Array.from({ length: 4 }, () => { const d = document.createElement("div"); d.className = "bar"; d.innerHTML = "<span></span><i><b></b></i>"; $("now").append(d); return d; });
@@ -46,7 +46,9 @@ const screen = await makeScreen($("screen"), audio, (i) => {
   put("try", ""); $("try").replaceChildren("TYPE ", Object.assign(document.createElement("em"), { textContent: TRY[Math.floor(n / 240) % TRY.length] }));
   bars.forEach((b, k) => { const a = i.active?.[k]; b.style.visibility = a || (!k && !i.active?.length) ? "" : "hidden"; b.children[0].textContent = a ? a[0] : "REALITY"; b.querySelector("i b").style.width = `${a ? a[1] * 100 : 100}%`; });
   lines($("top"), s.top?.length ? s.top.map((t, k) => `${k + 1} ${t.user} ${t.points}`) : ["THIS COULD BE YOU"]);
-  const list = [...(i.drawing ? [`CREATING FOR ${i.drawing}`] : []), ...(i.recent || [])].slice(0, 3); lines($("recent"), list.length ? list : [i.live ? "WAITING FOR YOU" : "GLITCH COMING UP"]);
+  const party = i.rpg?.size && (i.rpg.show || n % 1200 > 800); put("second", party ? `PARTY OF ${i.rpg.size}, FLOOR ${i.rpg.floor}` : "JUST NOW");
+  if (party) lines($("recent"), i.rpg.heroes.slice(Math.floor(n / 240) % 2 && i.rpg.heroes.length > 3 ? 3 : 0).slice(0, 3).map((h) => `${h.u} ${h.c.toUpperCase()} ${h.l}`)); else {
+  const list = [...(i.drawing ? [`CREATING FOR ${i.drawing}`] : []), ...(i.recent || [])].slice(0, 3); lines($("recent"), list.length ? list : [i.live ? "WAITING FOR YOU" : "GLITCH COMING UP"]); }
 });
 if (how.has("silent")) screen.gain.gain.value = 0;
 const wire = () => { const s = new WebSocket(`ws://${location.host}/in`); s.binaryType = "arraybuffer"; s.onmessage = (e) => screen.take(new Uint8Array(e.data)); s.onclose = () => setTimeout(back, 1000); }; wire();

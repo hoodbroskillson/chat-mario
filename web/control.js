@@ -24,17 +24,18 @@ async function start() {
     say(WAIT); $("go").textContent = "RUNNING"; $("skip").disabled = $("again").disabled = false;
   } catch (x) { $("go").disabled = false; say(x.message, true); }
 }
-function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
+function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, rpg: chatNow.rpg, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
 const crowd = new EventSource("chat");
 crowd.onmessage = (e) => {
   const m = JSON.parse(e.data);
-  if (["effect", "dream", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
+  if (["effect", "dream", "scene", "rpgsound", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
   if (m.type === "back" && live) post({ type: "puppet", puppet: puppets.mario });
   if (m.type === "puppet" && live) { const p = m.puppet.who ? puppets[m.puppet.who] : m.puppet; post({ type: "puppet", puppet: p, user: m.user }); say(`${p.name}, sent by ${m.user}.`); }
   if (m.type !== "chat") return;
   chatNow = m; toStage(); $("chaton").textContent = m.on ? "Pause chat" : "Resume chat"; $("chatskip").disabled = $("chatblock").disabled = !m.stage; if (document.activeElement !== $("turn")) $("turn").value = m.turn;
   $("links").textContent = Object.entries(m.status).map(([k, v]) => `${{ twitch: "Twitch", kick: "Kick" }[k]}: ${v}`).join(" · ") + (m.stage ? `. On stage: ${m.stage.name} from ${m.stage.user}` : "") + (m.note ? `. ${m.note}` : "");
   $("queue").replaceChildren(...m.queue.map((q) => { const li = document.createElement("li"), s = document.createElement("span"); s.textContent = `${q.name || q.ask}, from ${q.user} (${q.state})`; li.append(s, ...[["Remove", "drop"], ["Block", "block"]].map(([t, d]) => Object.assign(document.createElement("button"), { textContent: t, onclick: () => tell({ do: d, id: q.id }) }))); return li; }));
+  $("pardon").hidden = !m.banned; $("pardon").textContent = `Let ${m.banned} blocked for hate back in`;
   $("none").hidden = m.queue.length > 0;
 };
 crowd.onerror = () => { $("links").textContent = "Chat is not connected. Is Mic Mario still running?"; };
@@ -43,5 +44,6 @@ $("again").onclick = () => { live = false; $("skip").disabled = false; post({ ty
 $("hear").onchange = () => { if (screen) screen.gain.gain.value = $("hear").checked ? 1.8 : 0; };
 $("music").onchange = () => post({ type: "music", on: $("music").checked });
 $("chaton").onclick = () => tell({ do: "on", value: !chatNow.on }); $("chatskip").onclick = () => tell({ do: "skip" }); $("calm").onclick = () => tell({ do: "calm" }); $("chatblock").onclick = () => tell({ do: "blockstage" });
+$("pardon").onclick = () => tell({ do: "pardon" });
 $("turn").onchange = () => tell({ do: "turn", value: +$("turn").value });
 $("all").textContent = Object.keys(COMMANDS).map((c) => `!${c}`).join(" "); $("go").disabled = false;

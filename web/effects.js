@@ -44,10 +44,15 @@ export function ufo(s) { s.sky(0x10, 0x2a, 0x28); const x = 8 + Math.round(2 * s
 /** An effect that the artist invented for a word nobody had built in. d: { sprites, motion, count, ... } checked by the server. */
 export function dream(s, d) {
   s.sky(...d.colors);
-  const big = d.motion === "giant", n = big ? 1 : d.count;
+  const big = ["giant", "grow"].includes(d.motion), one = ["enter", "leave", "drop", "hat"].includes(d.motion), n = big || one ? 1 : d.count;
   for (let i = 0; i < n; i++) {
     const art = d.sprites[i % d.sprites.length], w = art[0].length, h = art.length, r = rnd(i * 7 + 1), q = rnd(i * 13 + 5), t = s.t; let x, y;
     switch (d.motion) {
+      case "enter": x = Math.max(Math.min(W - w, 23), W - t / 4); y = FLOOR - h - (x > 23 ? Math.floor(t / 8) & 1 : 0); break;
+      case "leave": x = Math.min(W - w, 23) + t / 4; y = FLOOR - h - (Math.floor(t / 8) & 1); break;
+      case "hat": x = 16 - w / 2; y = Math.max(4, s.top - h + 1); break;
+      case "drop": { const land = Math.max(4, s.top - h + 1); x = 16 - w / 2; y = Math.min(land, 4 - h + t * t / 60); if (y === land) { const f = t - Math.sqrt((land - 4 + h) * 60); if (f < 1.5) s.shake(); y = Math.max(4, land - Math.abs(3 * sin(f / 9)) * Math.max(0, 1 - f / 60)); } break; }
+      case "chase": x = mod(t / 2.2 - i * (w + 3), W + n * (w + 3)) - w; y = FLOOR - h - (Math.floor(t / 6 + i) & 1) * 2; break;
       case "rise": x = r * (W - w) + 2 * sin(t / 20 + i); y = 22 - mod(t / 4 + q * 50, 22 + h); break;
       case "fly": x = i & 1 ? W - mod(t / 3.5 + q * 60, W + w * 2) : mod(t / 3.5 + q * 60, W + w * 2) - w; y = 4 + r * (17 - h); break;
       case "orbit": x = 16 - w / 2 + 13 * Math.cos(t / 22 + i * 2 * PI / n); y = 12 - h / 2 + 7 * sin(t / 22 + i * 2 * PI / n); break;
@@ -58,8 +63,8 @@ export function dream(s, d) {
       case "pile": { const land = FLOOR - h - Math.floor(i / Math.max(1, Math.floor(W / w))) * h; x = (i % Math.max(1, Math.floor(W / w))) * w; y = Math.min(land, (t - i * 14) / 3 - h); if (land < 4) continue; break; }
       default: x = r * (W - w); y = mod(t / 4 + q * 50, 24 + h) - h + 2; // rain
     }
-    if (big) { const k = Math.min(3, 0.6 + t / 90), hh = h * k, ww = w * k, x0 = 16 - ww / 2 + 3 * sin(t / 30), y0 = 13 - hh / 2; for (let b = 0; b < hh; b++) for (let a = 0; a < ww; a++) { const c = art[Math.floor(b / k)]?.[Math.floor(a / k)]; if (c && c !== ".") s.cell(Math.round(x0 + a), Math.round(y0 + b), E + +c, 2, true); } }
-    else s.put(art, Math.round(x), Math.round(y), 2, i % 3 !== 2);
+    if (big) { const k = d.motion === "grow" ? Math.min(20 / h, 32 / w, 0.3 + t / 45) : Math.min(3, 0.6 + t / 90), hh = h * k, ww = w * k, x0 = 16 - ww / 2 + 3 * sin(t / 30), y0 = 13 - hh / 2; for (let b = 0; b < hh; b++) for (let a = 0; a < ww; a++) { const c = art[Math.floor(b / k)]?.[Math.floor(a / k)]; if (c && c !== ".") s.cell(Math.round(x0 + a), Math.round(y0 + b), E + +c, 2, true); } }
+    else s.put(art, Math.round(x), Math.round(y), 2, one || i % 3 !== 2);
   }
 }
 // ---- Colours ----

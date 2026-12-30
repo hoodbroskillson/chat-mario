@@ -18,5 +18,7 @@ console.log(`Effects: ${list(of("effect").map((e) => e.effect))}`);
 const inv = of("invented"), games = of("game"), birds = of("flappy"), fights = of("boss");
 console.log(`Invented: ${inv.length} (${list(inv.map((i) => i.idea), 40)}), middle time ${mid(inv.map((i) => i.seconds)) ?? "-"} s. Questions: ${of("ask").length}. Meltdowns: ${of("meltdown").length}.`);
 console.log(`Games: ${list(games.map((g) => g.game))}. Flappy scores: ${birds.map((b) => `${b.score} with ${b.players} players`).join(", ") || "none"}. Boss: ${fights.filter((f) => f.won).length} won, ${fights.filter((f) => !f.won).length} lost.`);
+const floors = of("floor");
+console.log(`Idle RPG: ${of("hero").length} heroes, highest boss beaten was before floor ${Math.max(0, ...floors.map((f) => f.floor)) || "-"}. Combos: ${of("combo").length} (${list(of("combo").map((c) => c.combo), 10)}). New commands: ${of("make").length + of("idea").filter((i) => i.make).length}, used ${of("made").length} times. Scenes asked for: ${of("idea").filter((i) => i.scene).length}. Locked out for hate: ${of("banned").length}.`);
 console.log(`Skips: ${of("skip").length}. Blocks: ${of("control").filter((c) => /block/.test(c.do)).length}.`);
 console.log(`Technical: ${rise("gaps")} stutters, ${rise("crashes")} crashes.${of("failed").length ? ` Drawing errors: ${list(of("failed").map((f) => f.error), 5)}` : ""}`);

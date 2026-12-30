@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { draw, imagine, reply } from "./artist.mjs";
+import { draw, imagine, direct, reply } from "./artist.mjs";
 import { watch } from "./streamlabs.mjs";
 import { Chat, listen } from "./chat.mjs";
 import { Log } from "./log.mjs";
@@ -18,7 +18,7 @@ const pages = new Set(); // control pages that follow the chat
 const log = new Log(process.env.MIC_LOGS); let streaming = "unknown", health = {};
 const KEPT = process.env.MIC_KEPT || fileURLToPath(new URL("kept.json", import.meta.url)); let memory = {}; try { memory = JSON.parse(readFileSync(KEPT, "utf8")); } catch {} // inventions and the flappy record
 const timed = (what, f) => async (ask) => { const t = Date.now(); try { const p = await f(ask); console.log(`${what}: ${p.name || p.title}, ${((Date.now() - t) / 1000).toFixed(1)} s`); return p; } catch (x) { console.log(`${what} failed:`, x.message.slice(0, 160)); throw x; } };
-const chat = new Chat({ log: (what, d) => log.add(what, d), live: () => Date.now() - liveAt < 1500, send: (m) => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); }, draw: timed("drawing", draw), imagine: timed("inventing", imagine), reply, memory, save: () => { try { writeFileSync(KEPT, JSON.stringify(memory)); } catch (x) { console.log("Could not keep the inventions:", x.message); } } });
+const chat = new Chat({ log: (what, d) => log.add(what, d), live: () => Date.now() - liveAt < 1500, send: (m) => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); }, draw: timed("drawing", draw), imagine: timed("inventing", imagine), direct: timed("directing", direct), reply, memory, save: () => { try { writeFileSync(KEPT, JSON.stringify(memory)); } catch (x) { console.log("Could not keep the inventions:", x.message); } } });
 setInterval(() => chat.tick(), 250);
 setInterval(() => { if (Date.now() - liveAt < 1500) log.add("health", { ...health, streaming, chat: chat.status, messages: chat.heard, people: chat.people.size, waiting: chat.queue.length, screens: viewers.size }); }, 15000);
 const server = createServer(async (req, res) => {
