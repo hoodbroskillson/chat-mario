@@ -37,7 +37,7 @@ export function watch(viewers, onStream = () => {}) {
     busy = false;
   };
   const timer = setInterval(tick, 300);
-  return async () => { clearInterval(timer); while (busy) await new Promise((r) => setTimeout(r, 20)); if (muted.length && sl?.open) await restore().catch(() => {}); };
+  return Object.assign(async () => { clearInterval(timer); while (busy) await new Promise((r) => setTimeout(r, 20)); if (muted.length && sl?.open) await restore().catch(() => {}); }, { api: () => sl });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === "setup") {

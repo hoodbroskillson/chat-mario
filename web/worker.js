@@ -75,6 +75,11 @@ onmessage = async ({ data: d }) => {
     if (d.type === "say") { stage.say(d.text); did(d.what); sent(d.what); play("bell"); }
     if (d.type === "slots") { stage.slots = { at: stage.n, reels: d.reels, win: d.win }; did("slots"); play("coin"); if (d.win) setTimeout(() => play("power"), 3000); }
     if (d.type === "boss") { if (d.boss && !stage.boss) play("alarm"); if (d.boss?.dmg && d.boss.hits !== stage.boss?.hits) { d.boss.hitAt = stage.n; play(d.boss.dmg > 4 ? "boom" : "drum"); } else if (d.boss) d.boss.hitAt = stage.boss?.hitAt ?? -99; if (d.boss?.over && !stage.boss?.over) play(d.boss.hp <= 0 ? "power" : "sad"); stage.boss = d.boss; }
+    if (d.type === "fight") { const was = stage.fight, f = d.fight; if (f && !was) { stage.on.clear(); stage.scene = stage.dream = null; stage.big = { text: "FIGHT!", until: stage.n + 150 }; play("alarm"); d.user = f.user; did("fight"); }
+      if (f) { f.born = was?.born ?? stage.n; f.hitAt = was?.hitAt ?? -99; f.side = f.side ?? was?.side; f.overAt = was?.overAt; if (f.dmg) { f.hitAt = stage.n; play(f.dmg > 4 ? "boom" : "drum"); if (f.dmg > 4) stage.shake(); } if (f.over && !was?.over) { f.overAt = stage.n; stage.big = { text: "K.O.".replaceAll(".", ""), until: stage.n + 110 }; play("power"); } } stage.fight = f; }
+    if (d.type === "thanks") { stage.big = { text: d.big, until: stage.n + 150 }; stage.say(d.text); stage.nope = null; did(d.big); play("power"); }
+    if (d.type === "murmur") { stage.say(d.text); play("bell"); }
+    if (d.type === "clipped") { stage.sent = { text: d.user ? `CLIP BY ${d.user}` : "CLIP SAVED", until: stage.n + 200 }; }
     if (d.type === "bird") { stage.bird = new Flappy(stage.n, best); play("power"); did("flappy"); }
     if (d.type === "flap" && stage.bird) { stage.bird.flap(d.user); if (d.mvp) stage.bird.mvp = d.mvp; play("jump"); stage.score++; }
     if (d.type === "melt") { stage.big = { text: "CHAOS!", until: stage.n + 100 }; play("alarm"); feed.band.pace(1.6, 20); }

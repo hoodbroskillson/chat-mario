@@ -12,7 +12,7 @@ const RAINBOW = [0x16, 0x27, 0x28, 0x2a, 0x21, 0x13, 0x24];
 const BIG = { A: "010101111101101", B: "110101110101110", C: "111100100100111", D: "110101101101110", E: "111100110100111", F: "111100110100100", G: "111100101101111", H: "101101111101101", I: "111010010010111", J: "001001001101111", K: "101101110101101", L: "100100100100111", M: "101111111101101", N: "111101101101101", O: "111101101101111", P: "111101111100100", Q: "111101101111001", R: "110101110101101", S: "111100111001111", T: "111010010010010", U: "101101101101111", V: "101101101101010", W: "101101111111101", X: "101101010101101", Y: "101101010010010", Z: "111001010100111", "!": "010010010000010", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", 7: "111001010010010" };
 const CLOUD = ["..2222..", ".222222.", "22222222", "11111111"], HILL = ["....11....", "...1111...", "..111111..", ".11111111.", "1111111111"];
 const short = (s) => { while (s.length > 13 && s.includes(" ")) s = s.slice(s.indexOf(" ") + 1); return s.slice(0, 13); };
-const HINTS = [["TYPE !BECOME A SAD TOASTER", "OR ANYTHING ELSE"], ["TYPE ! AND ANY WORD", "ANYTHING IS POSSIBLE"], ["!JOIN THE IDLE RPG", "YOUR HERO FIGHTS FOR YOU"], ["!HUGE SPIN THEN NUKE", "MIX ANY COMMANDS"], ["!SCENE A COW FALLS ON MARIO", "DESCRIBE IT AND SEE IT"], ["!MAKE DOOM IS HUGE THEN NUKE", "NOW !DOOM IS YOUR COMMAND"], ["!FLAPPY  THEN  !FLAP", "THE WHOLE CHAT IS ONE BIRD"], ["!BOSS  THEN  !HIT", "CHAT AGAINST THE BOSS"], ["!UFO !MELT !HUGE !CLONES", "!NUKE !TORNADO !BLACKHOLE"], ["!ASK ME ANYTHING", "I MIGHT EVEN ANSWER"], ["!CHAOS !RANDOM !SLOTS", "THERE ARE NO LIMITS HERE"], ["!ROLL !DIZZY !CORRUPT", "BREAK THE WHOLE SCREEN"]];
+const HINTS = [["TYPE !BECOME A SAD TOASTER", "OR ANYTHING ELSE"], ["TYPE ! AND ANY WORD", "ANYTHING IS POSSIBLE"], ["!JOIN THE IDLE RPG", "YOUR HERO FIGHTS FOR YOU"], ["!HUGE SPIN THEN NUKE", "MIX ANY COMMANDS"], ["!SCENE A COW FALLS ON MARIO", "DESCRIBE IT AND SEE IT"], ["!MAKE DOOM IS HUGE THEN NUKE", "NOW !DOOM IS YOUR COMMAND"], ["!FLAPPY  THEN  !FLAP", "THE WHOLE CHAT IS ONE BIRD"], ["!BOSS  THEN  !HIT", "CHAT AGAINST THE BOSS"], ["!FIGHT CAT VS TOASTER", "THEN TYPE 1 OR 2 TO HIT"], ["!CLIP SAVES THIS MOMENT", "THE BEST ONES GO ON X"], ["!UFO !MELT !HUGE !CLONES", "!NUKE !TORNADO !BLACKHOLE"], ["!ASK ME ANYTHING", "I MIGHT EVEN ANSWER"], ["!CHAOS !RANDOM !SLOTS", "THERE ARE NO LIMITS HERE"], ["!ROLL !DIZZY !CORRUPT", "BREAK THE WHOLE SCREEN"]];
 const LINES = { MARIO: "CHAT! WHAT SHOULD I BECOME", LUIGI: "FINALLY. MY TURN.", DRAGON: "WHO LET CHAT IN HERE", SLIME: "PLEASE DO NOT STEP ON ME", GHOST: "DO NOT LOOK AT ME" };
 
 export class Stage {
@@ -71,11 +71,12 @@ export class Stage {
     const full = [...this.on].find(([, v]) => v.group === "full"), ft = full ? n - full[1].at : 0, end = () => this.done(T, A, this.color(pal, n));
     if (full?.[0] === "crash") { // a joke, not a crash
       pal.fill(0x12); pal[13] = 0x30; const say = [["FATAL ERROR", 5], ["CHAT HAS BROKEN THE NES", 8], [`CAUSED BY ${full[1].user || "CHAT"}`.slice(0, 30), 11], [`AT ADDRESS ${(0x8000 + (full[1].at * 77 & 0x7fff)).toString(16)}`, 13], ["PLEASE BLOW INTO CARTRIDGE", 17]]; say.forEach(([t, y], i) => { if (ft > i * 40) mid(t, y); }); if (ft > 330) mid("JUST KIDDING. OR AM I", 22); return this.done(T, A, pal); }
+    if (this.fight) return this.duel(cell, text, mid, huge, pal, end);
     if (this.bird) return this.flappy(cell, text, mid, huge, pal, end);
     if (this.rpg?.show && !this.drawing && !(this.nope?.until > n) && !this.boss && !this.scene && !full) { drawRpg({ cell, text, mid, put, pal, n }, this.rpg, this.cast, this); if (n - this.flashAt < 4) for (const i of [1, 2, 3, 5, 6, 7, 9, 10, 11]) pal[i] = 0x30; return end(); }
 
     // The status line: points for what chat does, and the chaos meter.
-    text(short(this.puppet.name), 3, 2); text(String(this.score * 100).padStart(6, "0"), 3, 3); text("×" + String(this.coins % 100).padStart(2, "0"), 13, 3); text("WORLD", 17, 2); text("1-2", 18, 3); text("CHAOS", 24, 2);
+    text(short(this.boss?.title || this.puppet.name), 3, 2); text(String(this.score * 100).padStart(6, "0"), 3, 3); text("×" + String(this.coins % 100).padStart(2, "0"), 13, 3); text("WORLD", 17, 2); text("1-2", 18, 3); text("CHAOS", 24, 2);
     const chaos = Math.round((this.stats?.chaos || 0) / 100 * 6); for (let i = 0; i < 6; i++) cell(24 + i, 3, i < chaos ? E + (chaos > 4 && n >> 3 & 1 ? 1 : 1 + (i > 1) + (i > 3)) : 0x28, 3, true);
 
     // The character: talks, jumps, dances, and suffers whatever chat does to it.
@@ -146,6 +147,21 @@ export class Stage {
     for (let x = 0; x < W; x++) for (let q = FLOOR; q < 24; q++) cell(x, q, [0xb4, 0xb5, 0xb6, 0xb7][(q & 1) * 2 + (x + Math.floor(f.went / 14) & 1)], 1, true);
     if (f.dead) { huge("OUCH!", 6); mid(f.score > f.best ? "NEW RECORD!" : `SCORE ${f.score}`, 15); mid(f.mvp ? `TOP FLAPPER ${f.mvp}` : "THANKS CHAT", 25); }
     else { mid("TYPE !FLAP TO FLY", 25); mid(f.last ? `${f.last} FLAPPED` : "THE WHOLE CHAT IS ONE BIRD", 27); }
+    return end();
+  }
+  /** Two characters against each other, each squeezed into its half. The right one looks left. */
+  duel(cell, text, mid, huge, pal, end) {
+    const f = this.fight, n = this.n, [a, b] = f.sides, name = (s, most = 13) => { s = String(s); while (s.length > most && s.includes(" ")) s = s.slice(s.indexOf(" ") + 1); return s.slice(0, most); }; pal.splice(1, 3, ...a.puppet.colors); pal.splice(9, 3, ...b.puppet.colors); if (n - f.hitAt < 5 && f.side !== undefined) pal.splice(f.side ? 1 : 9, 3, 0x30, 0x30, 0x10);
+    text(name(a.name), 2, 2); text(name(b.name), 30 - name(b.name).length, 2); for (let i = 0; i < 13; i++) { const on = (s) => i < Math.ceil(13 * Math.max(0, s.hp) / f.max), c = (s) => s.hp < f.max * 0.3 ? E + 3 : E + 2; cell(2 + i, 3, on(a) ? c(a) : 0x28, 3, true); cell(29 - i, 3, on(b) ? c(b) : 0x28, 3, true); }
+    f.sides.forEach((s, k) => {
+      const rows = pose(s.puppet, n >> 4 & 1 && f.side === k && n - f.hitAt < 40 ? 2 : 0, (n + k * 70) % 210 < 8), H0 = rows.length, w0 = rows[0].length, scale = Math.min(1, 14 / w0, 15 / H0), w = Math.max(1, Math.round(w0 * scale)), lost = f.over && f.won !== k, t = n - (f.overAt ?? n), H = Math.max(1, Math.round(H0 * scale * (lost ? Math.max(0.2, 1 - t / 40) : 1)));
+      const lunge = f.side === k && n - f.hitAt < 14 ? Math.round(4 * Math.sin(Math.PI * (n - f.hitAt) / 14)) : 0, back = f.side === 1 - k && n - f.hitAt < 10 ? 1 : 0, walk = Math.max(0, 14 - (n - f.born >> 2)), hop = f.over && !lost ? Math.round(3 * Math.abs(Math.sin(n / 9))) : !f.over && (n + k * 15) % 60 < 8 ? 1 : 0, from = k ? 31 - (15 - w >> 1) - w : 15 - w >> 1, x0 = from + (k ? 1 : -1) * (walk + back - lunge), y0 = FLOOR - H - hop;
+      for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { const c = rows[Math.min(H0 - 1, Math.floor((y + 0.5) * H0 / H))][Math.min(w0 - 1, Math.floor(((k ? w - 1 - x : x) + 0.5) * w0 / w))]; if (c !== "." && y0 + y >= 4) cell(x0 + x, y0 + y, E + +c, k ? 2 : 0); }
+    });
+    for (let x = 0; x < W; x++) for (let y = FLOOR; y < 24; y++) cell(x, y, [0xb4, 0xb5, 0xb6, 0xb7][(y & 1) * 2 + (x & 1)], 1, true);
+    if (this.big && this.big.until > n) huge(this.big.text, 4);
+    if (f.over) { mid(f.over.slice(0, 30), 25); mid(f.mvp ? `MVP ${f.mvp}` : "WHO IS NEXT? TYPE !FIGHT", 27); }
+    else { mid("TYPE 1 OR 2 TO HIT", 25); text(`1 ${name(a.name, 11)}`, 2, 27); text(`${name(b.name, 11)} 2`, 28 - name(b.name, 11).length, 27); }
     return end();
   }
   color(pal, n) { for (const [k, v] of this.on) if (v.group === "tint") return pal.map((c, i) => TINT[k](c, n, i & 3)); return pal; }

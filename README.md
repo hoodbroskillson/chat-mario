@@ -44,6 +44,9 @@ Kick has no simple public way to read chat, so it needs a helper program of your
 - `!make doom is huge then nuke` (or a description) saves a new command, `!doom`. It belongs to its maker, ten each. `!forget doom` deletes it (its maker or a moderator).
 - Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It is off until you press "Idle RPG" on the control page, or you or a moderator type `!rpg on` (`!rpg off` hides it again). It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
 - `!flappy`, then `!flap`: the whole chat is one bird. It sinks slowly because viewers see the stream late. The record is kept.
+- `!fight shrek vs a sad toaster`: both are drawn, then `1` or `2` hits for a side. One name fights whoever is on stage, no name brings two old friends. The winner takes the stage. Drawings are kept in `kept.json`, so asking again is instant; a skipped one is forgotten.
+- Chat goal: 50 commands together unlock a big show, then the goal grows. Follows, subs and raids fill it faster.
+- `!clip` saves the last seconds (see below).
 - `!boss`, then `!hit`: 75 seconds, its health grows with the number of players.
 - `!ask` a question, `!8ball`, `!slots`, `!random`, `!chaos`.
 - Commands fill the chaos meter. When it is full there is a 20 second meltdown. It fills more slowly when many people play.
@@ -55,6 +58,23 @@ Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: 
 - A drawing takes about 9 seconds and stays for at least 10. One wish per viewer per 12 seconds (5 while five or fewer people play), twelve waiting, at most three drawn ahead. One invented effect per viewer per 10 seconds (4 in a small chat), one question per 8 seconds. An effect per viewer every second. At least 8 seconds between flashes that chat asks for.
 - Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. The first time a viewer is ignored for five minutes, the second time locked out with everything they made, until "Let ... back in" on the control page. The message is written to `logs/` so that a mistake of the filter can be found. The artist refuses hidden hate, sexual requests, politics and anything mean about real people as a second check. Friendly cartoons of real people are fine, and known characters come out as off-brand parodies. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
 - Wishes come from strangers, so Codex runs with its tools, connected apps and personal settings switched off, and an answer that used any tool is thrown away.
+
+## Follows, subs and raids
+
+Twitch announces subs, gift subs, bits and raids in chat, so they work without a login. Twitch does **not** announce follows there, so those are not seen. Kick subs, gifts, hosts and follows are understood if your helper program passes them on. A raid brings a boss with the raider's name. The buttons under "See how it looks" show each one.
+
+## When nobody types
+
+After 40 quiet seconds the show goes on by itself: old characters come back, two of them fight, Mario complains. This uses no AI. "Quiet-time fun" on the control page switches it off.
+
+## Clips
+
+Fights, boss wins, raids, goals, meltdowns and records are saved by themselves, at most one a minute. "CLIP THAT!" and `!clip` save one at any time. They land in `Videos/Chat Mario` (`"clips"` in `config.json` changes that) and are never uploaded. You need [ffmpeg](https://ffmpeg.org).
+
+- Streaming with Streamlabs Desktop on Windows: the clip is your whole stream, with your voice, as long as the replay time in its settings (normally 20 seconds). The instant replay is started and stopped for you.
+- Otherwise: the game alone, 25 seconds.
+
+"Share to X" opens a post with the text written and, on Windows, copies the video, so Ctrl+V should attach it. If not, "Show file" lets you drag it in. You press Post yourself.
 
 ## After a stream
 

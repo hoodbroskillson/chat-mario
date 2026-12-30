@@ -26,14 +26,17 @@ async function start() {
   } catch (x) { $("go").disabled = false; say(x.message, true); }
 }
 function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, rpg: chatNow.rpgOn ? chatNow.rpg : null, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
+const real = (p) => p.who ? puppets[p.who] : p;
 const crowd = new EventSource("chat");
 crowd.onmessage = (e) => {
   const m = JSON.parse(e.data);
-  if (["effect", "dream", "scene", "rpgsound", "nope", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
+  if (["effect", "dream", "scene", "rpgsound", "nope", "say", "slots", "boss", "bird", "flap", "stopbird", "melt", "thanks", "murmur", "clipped"].includes(m.type) && live) post(m);
+  if (m.type === "fight" && live) post(m.fight ? { type: "fight", fight: { ...m.fight, sides: m.fight.sides.map((s) => ({ ...s, puppet: real(s.puppet) })) } } : m);
+  if (m.type === "clips") showClips(m);
   if (m.type === "back" && live) post({ type: "puppet", puppet: puppets.mario });
-  if (m.type === "puppet" && live) { const p = m.puppet.who ? puppets[m.puppet.who] : m.puppet; post({ type: "puppet", puppet: p, user: m.user }); say(`${p.name}, sent by ${m.user}.`); }
+  if (m.type === "puppet" && live) { const p = real(m.puppet); post({ type: "puppet", puppet: p, user: m.user }); say(m.user ? `${p.name}, sent by ${m.user}.` : `${p.name} is back.`); }
   if (m.type !== "chat") return;
-  chatNow = m; if (document.activeElement !== $("channel")) $("channel").value = m.channel || ""; toStage(); $("rpg").textContent = `Idle RPG: ${m.rpgOn ? "ON" : "OFF"}`; $("rpg").setAttribute("aria-pressed", !!m.rpgOn); $("chaton").textContent = m.on ? "Pause chat" : "Resume chat"; $("chatskip").disabled = $("chatblock").disabled = !m.stage; if (document.activeElement !== $("turn")) $("turn").value = m.turn;
+  chatNow = m; if (document.activeElement !== $("channel")) $("channel").value = m.channel || ""; toStage(); $("rpg").textContent = `Idle RPG: ${m.rpgOn ? "ON" : "OFF"}`; $("rpg").setAttribute("aria-pressed", !!m.rpgOn); $("host").textContent = `Quiet-time fun: ${m.hostOn ? "ON" : "OFF"}`; $("host").setAttribute("aria-pressed", !!m.hostOn); $("chaton").textContent = m.on ? "Pause chat" : "Resume chat"; $("chatskip").disabled = $("chatblock").disabled = !m.stage; if (document.activeElement !== $("turn")) $("turn").value = m.turn;
   $("links").textContent = Object.entries(m.status).map(([k, v]) => `${{ twitch: "Twitch", kick: "Kick" }[k]}: ${v}`).join(" · ") + (m.stage ? `. On stage: ${m.stage.name} from ${m.stage.user}` : "") + (m.note ? `. ${m.note}` : "");
   $("queue").replaceChildren(...m.queue.map((q) => { const li = document.createElement("li"), s = document.createElement("span"); s.textContent = `${q.name || q.ask}, from ${q.user} (${q.state})`; li.append(s, ...[["Remove", "drop"], ["Block", "block"]].map(([t, d]) => Object.assign(document.createElement("button"), { textContent: t, onclick: () => tell({ do: d, id: q.id }) }))); return li; }));
   $("pardon").hidden = !m.banned; $("pardon").textContent = `Let ${m.banned} blocked for hate back in`;
@@ -43,6 +46,17 @@ crowd.onerror = () => { $("links").textContent = "Chat is not connected. Is Mic 
 $("go").onclick = start; $("skip").onclick = () => { say("Skipping to the glitch. The first time takes up to half a minute, later it is instant."); post({ type: "skip" }); };
 $("again").onclick = () => { live = false; $("skip").disabled = false; post({ type: "boot", rom }); say(WAIT); };
 $("hear").onchange = () => { if (screen) screen.gain.gain.value = $("hear").checked ? 1.8 : 0; };
+$("host").onclick = () => tell({ do: "host", value: !chatNow.hostOn }); $("clip").onclick = () => tell({ do: "clip" }); $("autoclips").onchange = () => tell({ do: "autoclips", value: $("autoclips").checked });
+for (const b of document.querySelectorAll("[data-try]")) b.onclick = () => tell({ do: "try", value: b.dataset.try });
+/** The newest clips. Share opens a new post on X with the text written; the video is on the clipboard. You press Post. */
+let clipsNow = "";
+function showClips(m) {
+  $("autoclips").checked = m.auto; $("clip").textContent = m.saving ? "SAVING…" : "CLIP THAT!"; $("clipnote").textContent = m.note || (m.list.length ? "" : "No clips yet. Highlights appear here by themselves, or press the button.");
+  const k = m.list.map((c) => c.id).join(); if (k === clipsNow) return; clipsNow = k; const make = (t, p, ...kids) => { const e = Object.assign(document.createElement(t), p); e.append(...kids); return e; };
+  $("clips").replaceChildren(...m.list.map((c) => { const url = `clip?id=${encodeURIComponent(c.id)}`, help = make("small", {});
+    const share = make("button", { textContent: "Share to X", onclick: async () => { const at = chatNow.channel ? `\n\nJoin in: https://twitch.tv/${chatNow.channel}` : ""; open(`https://x.com/intent/post?text=${encodeURIComponent(`${c.text}.\n\nMy chat is hacking Super Mario Bros. live.${at}`)}`, "_blank", "noopener"); const r = await tell({ do: "copyclip", id: c.id }), j = r?.ok && await r.json(); help.textContent = j?.copied ? "The video is copied. Press Ctrl+V in the post on X, or drag it in with Show file." : "Drag the video into the post: press Show file."; } });
+    return make("li", {}, make("video", { src: url, controls: true, preload: "metadata" }), make("div", {}, make("p", { textContent: c.text }), make("small", { textContent: `${new Date(c.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}, ${c.kind === "stream" ? "whole stream" : "game only"}` }), make("div", { className: "row" }, share, make("button", { textContent: "Show file", onclick: () => tell({ do: "showclip", id: c.id }) })), help)); }));
+}
 $("rpg").onclick = () => tell({ do: "rpg", value: !chatNow.rpgOn });
 $("music").onchange = () => post({ type: "music", on: $("music").checked });
 $("chaton").onclick = () => tell({ do: "on", value: !chatNow.on }); $("chatskip").onclick = () => tell({ do: "skip" }); $("calm").onclick = () => tell({ do: "calm" }); $("chatblock").onclick = () => tell({ do: "blockstage" });
