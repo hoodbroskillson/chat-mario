@@ -21,7 +21,7 @@ Keep the Chrome tab open while you stream: the game runs in it. "Restart from po
 
 ### Letting chat invent things
 
-`!become`, `!scene`, `!ask` and unknown words are drawn or written by an AI. For that you need [Claude Code](https://claude.com/claude-code) or Codex installed and signed in on the same computer. **It uses your account's allowance**, up to one request at a time per kind. Without it, all built-in effects, combos and games still work.
+`!become`, `!scene`, `!ask` and unknown words are drawn or written by an AI. For that you need [Claude Code](https://claude.com/claude-code) or Codex installed and signed in on the same computer. **It uses your account's allowance**, up to three effects or scenes, two drawings and one answer at the same time. Without it, all built-in effects, combos and games still work.
 
 ### Kick
 
@@ -36,13 +36,13 @@ Kick has no simple public way to read chat, so it needs a helper program of your
 
 ## Chat control
 
-- `!become a sad toaster` draws a new character. `1` or `2` votes when two are waiting.
+- `!become a sad toaster` draws a new character. `1` or `2` votes when two are waiting and at least nine people play.
 - Any of the built-in effects in `web/commands.js` (`!ufo !melt !huge !clones !tornado !blackhole !nuke !corrupt !roll !gameboy !tetris` and so on, with nicknames).
-- `!` and any other word, or `!imagine a cheese storm`: the artist invents an effect in about 8 seconds. Single words are kept in `kept.json` and work instantly from then on. Delete a line there to forget one.
+- `!` and any other word, or `!imagine a cheese storm`: the artist invents an effect in about 5 seconds. Single words are kept in `kept.json` and work instantly from then on. Delete a line there to forget one.
 - Combos: `!huge spin then nuke`. Words side by side happen together, `then` or a comma means afterwards (up to six steps). Typed effects that viewers invented work in it too.
-- `!scene a cow falls on mario and explodes` (or four and more words after an unknown command): the artist writes a scene of two to six steps in about 10 seconds (`scene.txt`).
+- `!scene a cow falls on mario and explodes` (or four and more words after an unknown command): the artist writes a scene of two to six steps in about 6 seconds (`scene.txt`).
 - `!make doom is huge then nuke` (or a description) saves a new command, `!doom`. It belongs to its maker, ten each. `!forget doom` deletes it (its maker or a moderator).
-- Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It is off until you tick "Show the idle RPG" on the control page. It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
+- Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It is off until you press "Idle RPG" on the control page, or you or a moderator type `!rpg on` (`!rpg off` hides it again). It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
 - `!flappy`, then `!flap`: the whole chat is one bird. It sinks slowly because viewers see the stream late. The record is kept.
 - `!boss`, then `!hit`: 75 seconds, its health grows with the number of players.
 - `!ask` a question, `!8ball`, `!slots`, `!random`, `!chaos`.
@@ -52,7 +52,7 @@ Kick has no simple public way to read chat, so it needs a helper program of your
 Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: the list is `BOTS` in `chat.mjs`.
 
 - Settings are in `config.json`, made by the control page: `twitch`, `rom` (path of the game file), `kickRelay`, `kickRelayStart` (a program that starts the helper). `MIC_TWITCH`, `MIC_ROM`, `MIC_RELAY` and `MIC_NO_CHAT=1` go first.
-- One wish per viewer per minute (24 seconds while five or fewer people play), twelve waiting, at most two drawn ahead. One invented effect per viewer per 45 seconds (18 in a small chat), one question per 40 seconds. An effect per viewer every 4 seconds. At least 8 seconds between flashes that chat asks for.
+- A drawing takes about 9 seconds and stays for at least 10. One wish per viewer per 12 seconds (5 while five or fewer people play), twelve waiting, at most three drawn ahead. One invented effect per viewer per 10 seconds (4 in a small chat), one question per 8 seconds. An effect per viewer every second. At least 8 seconds between flashes that chat asks for.
 - Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. The first time a viewer is ignored for five minutes, the second time locked out with everything they made, until "Let ... back in" on the control page. The message is written to `logs/` so that a mistake of the filter can be found. The artist refuses hidden hate, sexual requests, politics and anything mean about real people as a second check. Friendly cartoons of real people are fine, and known characters come out as off-brand parodies. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
 - Wishes come from strangers, so Codex runs with its tools, connected apps and personal settings switched off, and an answer that used any tool is thrown away.
 
@@ -66,7 +66,7 @@ Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: 
 - `web/effects.js` effects, colours, camera and flappy. The camera is the console's own scroll position and picture bank.
 - Player: the 474-byte program of smb1-live-ace. Each frame it reads 424 bytes from the controller port: 226 sound samples (13.6 kHz, 7 bits) and up to 144 changed tiles.
 - `web/live.js` picture and sound per frame, `web/stage.js` pictures from the cartridge's own tiles and the talking, `web/puppets.js` characters, `web/band.js` music and effects (four original tunes).
-- `!become` asks Claude Code or Codex on this PC for a drawing (`artist.mjs`, `artist.txt`, `dream.txt` for effects, `ask.txt` for answers). It uses that account's allowance. `MIC_ARTIST=claude` or `codex` forces one.
+- `!become` asks Claude Code or Codex on this PC for a drawing (`artist.mjs`, `artist.txt`, `dream.txt` for effects, `ask.txt` for answers). It uses that account's allowance. With Codex, drawings use its default model and everything else the quicker `gpt-6-luna` (`MIC_CODEX_MODEL` changes that). `MIC_ARTIST=claude`, `quick` or `codex` forces one.
 
 ## Checks
 

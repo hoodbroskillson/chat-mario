@@ -25,16 +25,15 @@ async function start() {
     say(WAIT); $("go").textContent = "RUNNING"; $("skip").disabled = $("again").disabled = false;
   } catch (x) { $("go").disabled = false; say(x.message, true); }
 }
-function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, rpg: $("rpg").checked ? chatNow.rpg : null, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
+function toStage() { post({ type: "chat", on: !!chatNow.on && Object.values(chatNow.status || {}).includes("connected"), vote: chatNow.vote, stats: chatNow.stats, rpg: chatNow.rpgOn ? chatNow.rpg : null, drawing: chatNow.dreaming || chatNow.queue?.find((q) => q.state === "drawing")?.user }); }
 const crowd = new EventSource("chat");
 crowd.onmessage = (e) => {
   const m = JSON.parse(e.data);
-  if (m.type === "rpgsound" && !$("rpg").checked) return;
   if (["effect", "dream", "scene", "rpgsound", "nope", "say", "slots", "boss", "bird", "flap", "stopbird", "melt"].includes(m.type) && live) post(m);
   if (m.type === "back" && live) post({ type: "puppet", puppet: puppets.mario });
   if (m.type === "puppet" && live) { const p = m.puppet.who ? puppets[m.puppet.who] : m.puppet; post({ type: "puppet", puppet: p, user: m.user }); say(`${p.name}, sent by ${m.user}.`); }
   if (m.type !== "chat") return;
-  chatNow = m; if (document.activeElement !== $("channel")) $("channel").value = m.channel || ""; toStage(); $("chaton").textContent = m.on ? "Pause chat" : "Resume chat"; $("chatskip").disabled = $("chatblock").disabled = !m.stage; if (document.activeElement !== $("turn")) $("turn").value = m.turn;
+  chatNow = m; if (document.activeElement !== $("channel")) $("channel").value = m.channel || ""; toStage(); $("rpg").textContent = `Idle RPG: ${m.rpgOn ? "ON" : "OFF"}`; $("rpg").setAttribute("aria-pressed", !!m.rpgOn); $("chaton").textContent = m.on ? "Pause chat" : "Resume chat"; $("chatskip").disabled = $("chatblock").disabled = !m.stage; if (document.activeElement !== $("turn")) $("turn").value = m.turn;
   $("links").textContent = Object.entries(m.status).map(([k, v]) => `${{ twitch: "Twitch", kick: "Kick" }[k]}: ${v}`).join(" · ") + (m.stage ? `. On stage: ${m.stage.name} from ${m.stage.user}` : "") + (m.note ? `. ${m.note}` : "");
   $("queue").replaceChildren(...m.queue.map((q) => { const li = document.createElement("li"), s = document.createElement("span"); s.textContent = `${q.name || q.ask}, from ${q.user} (${q.state})`; li.append(s, ...[["Remove", "drop"], ["Block", "block"]].map(([t, d]) => Object.assign(document.createElement("button"), { textContent: t, onclick: () => tell({ do: d, id: q.id }) }))); return li; }));
   $("pardon").hidden = !m.banned; $("pardon").textContent = `Let ${m.banned} blocked for hate back in`;
@@ -44,7 +43,7 @@ crowd.onerror = () => { $("links").textContent = "Chat is not connected. Is Mic 
 $("go").onclick = start; $("skip").onclick = () => { say("Skipping to the glitch. The first time takes up to half a minute, later it is instant."); post({ type: "skip" }); };
 $("again").onclick = () => { live = false; $("skip").disabled = false; post({ type: "boot", rom }); say(WAIT); };
 $("hear").onchange = () => { if (screen) screen.gain.gain.value = $("hear").checked ? 1.8 : 0; };
-$("rpg").checked = localStorage.getItem("rpg") === "on"; $("rpg").onchange = () => { localStorage.setItem("rpg", $("rpg").checked ? "on" : "off"); toStage(); };
+$("rpg").onclick = () => tell({ do: "rpg", value: !chatNow.rpgOn });
 $("music").onchange = () => post({ type: "music", on: $("music").checked });
 $("chaton").onclick = () => tell({ do: "on", value: !chatNow.on }); $("chatskip").onclick = () => tell({ do: "skip" }); $("calm").onclick = () => tell({ do: "calm" }); $("chatblock").onclick = () => tell({ do: "blockstage" });
 $("channel").onchange = async () => { const r = await tell({ do: "channel", value: $("channel").value }); if (r) say(r.ok ? `Listening to ${$("channel").value.replace(/^.*\//, "")}.` : (await r.json()).error, !r.ok); };
