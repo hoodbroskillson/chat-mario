@@ -20,3 +20,6 @@ MARIO MENU: !become anything | !fight anything vs anything, then 1 or 2 | ! and 
 
 Only while the idle RPG is switched on
 IDLE RPG: type !join knight (or wizard, archer, healer) and your hero fights by itself, even earning gold while you are away. Then !hero !sword !armor !special, and !rpg to see it.
+
+For YouTube chat (Nightbot timer or command; BotRix does not post there)
+YOU can control this hacked Mario from YouTube chat too! Type !become a sad toaster, or !fight shrek vs a sad toaster and then 1 or 2 to hit, or ! and ANY word. YouTube is a few seconds behind, so give it a moment.

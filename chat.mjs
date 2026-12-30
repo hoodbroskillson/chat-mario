@@ -1,4 +1,4 @@
-// Viewers in control: reads Twitch and Kick chat and decides whose wish comes true.
+// Viewers in control: reads Twitch, Kick and YouTube chat and decides whose wish comes true.
 // Nothing a viewer types is ever shown. Only a finished drawing, with the name the artist gave it, reaches the screen.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -22,6 +22,10 @@ const WHY = [
   [/./, [["THE ARTIST SAID NOPE", "TRY SOMETHING ELSE"], ["EVEN I HAVE LIMITS", "TRY SOMETHING ELSE"], ["THE PRINCESS SAID NO", "TRY SOMETHING ELSE"], ["THAT IDEA FELL IN A PIT", "TRY ANOTHER ONE"]]],
 ];
 const TAKEN = new Set("fight clip become be turn turninto draw flap hit attack flappy flappybird bird boss bossfight ask say question random chaos slots ball 8ball imagine skip make forget scene do movie story show join rpg class hero me stats sword armor armour upgrade special cast heal knight wizard archer healer then and is means menu".split(" "));
+/** The artist's reason for a refusal, when it was about hate. Two of these cost a viewer five minutes, four the evening. */
+const HATE = /\b(?:hat(?:e|ed|eful|ing|red)|slurs?|nazis?|hitler|racis\w*|bigot\w*|stereotyp\w*|extremis\w*|genocid\w*|dictators?|supremac\w*|antisemit\w*|swastika)\b/i;
+/** What makes "!mario is riding a bronco" a sentence about somebody and not the command !mario. */
+const TELLS = /^(?:is|are|was|gets?|goes|has|and|rides?|eats?|fights?|meets?|turns?|becomes?|falls?|does|takes?|wants?|vs)\s+\S/i;
 export { dirty, showable };
 /** Every word the artist wrote, one by one and read together. */
 const foul = (d) => { const all = [d.title, d.say, d.big, ...(d.steps || []).flatMap((s) => [s.big, s.say, ...(s.dreams || []).flatMap((x) => [x.title, x.say, x.big])])].filter(Boolean); return all.some(dirty) || slur((d.steps || []).map((s) => s.big || "").join("")) || slur(all.join(" ")); };
@@ -30,7 +34,7 @@ export class Chat {
   /** draw, imagine and reply ask the artist. send(message) tells the control page. Times are in milliseconds. memory: what is kept between shows. */
   constructor({ draw, imagine, direct, reply, send, live, now = Date.now, log = () => {}, dice = Math.random, memory = {}, save = () => {} }) {
     Object.assign(this, { draw, imagine, direct, reply, live, now, log, dice, memory, save, heard: 0, people: new Map(), on: true, turn: 10, voteFrom: 9, rpgOn: false, queue: [], vote: null, last: -1e9, users: new Map(), used: new Map(), blocked: new Set(), strikes: new Map(), muted: new Map(), working: 0, status: {}, stage: null, note: "", count: 0,
-      chaos: 0, storm: 0, stormNext: 0, scores: new Map(), recent: new Map(), times: [], commands: 0, drawn: 0, wins: 0, losses: 0, melts: 0, game: null, ideas: [], dreaming: 0, talking: false, first: 0, scenes: [], sceneEnd: 0, busy: -1e9, rpgUntil: 0, banned: 0, cast: CAST, bosses: BOSSES, fights: [], raids: [], goal: null, hostOn: false, hostNext: 0, quiet: now() });
+      chaos: 0, storm: 0, stormNext: 0, scores: new Map(), recent: new Map(), times: [], commands: 0, drawn: 0, wins: 0, losses: 0, melts: 0, game: null, ideas: [], dreaming: 0, talking: false, first: 0, scenes: [], sceneEnd: 0, busy: -1e9, rpgUntil: 0, banned: 0, cast: CAST, bosses: BOSSES, fights: [], raids: [], later: [], laterNext: 0, fair: false, doubts: new Map(), goal: null, hostOn: false, hostNext: 0, quiet: now() });
     this.send = (m) => { if ((m.type === "effect" && !m.quiet) || ["dream", "scene", "say", "slots", "puppet"].includes(m.type)) { this.busy = this.now(); this.rpgUntil = 0; } send(m); };
     const kept = this.memory; kept.dreams ||= {}; kept.best ||= 0; kept.made ||= {}; kept.puppets ||= {};
     for (const [k, p] of Object.entries(kept.puppets)) if (dirty(k) || dirty(p.puppet?.name || "") || dirty(p.puppet?.line || "")) delete kept.puppets[k];
@@ -63,7 +67,7 @@ export class Chat {
   }
   /** Takes everything of one viewer off the list and off the stage. */
   clear(key) {
-    const own = (x) => x.key !== key; this.queue = this.queue.filter(own); this.ideas = this.ideas.filter(own); this.scenes = this.scenes.filter(own); this.fights = this.fights.filter(own); this.raids = this.raids.filter(own); if (this.game?.k === "fight" && this.game.key === key) this.stopGame(); if (this.vote && (this.vote.a.key === key || this.vote.b.key === key)) this.vote = null;
+    const own = (x) => x.key !== key; this.queue = this.queue.filter(own); this.ideas = this.ideas.filter(own); this.scenes = this.scenes.filter(own); this.fights = this.fights.filter(own); this.later = this.later.filter(own); this.raids = this.raids.filter(own); if (this.game?.k === "fight" && this.game.key === key) this.stopGame(); if (this.vote && (this.vote.a.key === key || this.vote.b.key === key)) this.vote = null;
     if (this.stage?.key === key) return this.skip(); this.tell();
   }
   effect(name, user, quiet) { this.send({ type: "effect", order: name, user, quiet }); }
@@ -72,7 +76,7 @@ export class Chat {
     if (!this.on || !this.live() || !user || typeof text !== "string") return;
     if (HELPERS.test(user)) return; // chat bots post the menu, they do not play
     const key = as || `${platform}:${user.toLowerCase()}`, now = this.now(), t = text.trim();
-    if (!as) this.heard++; if (!this.people.has(key)) this.people.set(key, this.people.size + 1);
+    if (!as) { this.heard++; } if (!this.people.has(key)) this.people.set(key, this.people.size + 1);
     if (this.blocked.has(key)) return;
     if (slur(t) || (/^\s*!/.test(t) && hateful(t)) || slur(user)) { // filters make mistakes: the first time costs five minutes, the second time the evening. The words go into the log on this computer so that a mistake can be found.
       const strike = (this.strikes.get(key) || 0) + (slur(user) ? 2 : 1); this.strikes.set(key, strike); this.log("hate", { strike, text: t.slice(0, 200), viewer: this.people.get(key), platform });
@@ -83,11 +87,13 @@ export class Chat {
     const viewer = this.people.get(key), name = showable(user), drop = (why, ask) => { this.log("dropped", { why, ask, viewer, platform }); if (why === "word filter" && now > (this.used.get(`nope|${key}`) || 0)) { this.used.set(`nope|${key}`, now + 20000); this.nope(key, name, "refused: word filter"); } if (/^one /.test(why) && now > (this.used.get(`slow|${key}`) || 0)) { this.used.set(`slow|${key}`, now + 15000); const s = Math.ceil((Math.max(/idea/.test(why) ? 0 : this.users.get(key) || 0, /idea/.test(why) ? this.used.get(`dream|${key}`) || 0 : 0) - now) / 1000); this.send({ type: "nope", soft: true, user: name, text: "ONE AT A TIME PLEASE", tip: s > 0 ? `TRY AGAIN IN ${s} SECONDS` : "YOUR LAST ONE IS COMING" }); } };
     const wait = (what, secs) => { const k = `${what}|${key}`; if (now < (this.used.get(k) || 0)) return true; this.used.set(k, now + secs * 1000); return false; };
     const g = this.game;
-    if (g?.k === "flappy" && /^!?\s*(?:flap|jump|up|fly)\b/i.test(t)) { if (wait("flap", 0.4)) return; g.hits.set(key, { user: name, n: (g.hits.get(key)?.n || 0) + 1 }); this.score(key, name, 1, 0); return this.send({ type: "flap", user: name, mvp: this.mvp() }); }
+    if (g?.k === "flappy" && /^!?\s*(?:fl+ap+|jump|up|fly)\b/i.test(t)) { if (wait("flap", 0.4)) return; g.hits.set(key, { user: name, n: (g.hits.get(key)?.n || 0) + 1 }); this.score(key, name, 1, 0); return this.send({ type: "flap", user: name, mvp: this.mvp() }); }
     if (g?.k === "fight" && !g.over) { const side = t.match(/^!?\s*(?:hit\s*)?([12])$/i)?.[1]; if (side) return wait("blow", 0.6) ? undefined : (this.quiet = now, this.blow(side - 1, this.dice() < 0.1 ? 8 : 1 + Math.floor(this.dice() * 3), key, name)); }
     if (g?.k === "boss" && !g.over && /^!?\s*(?:hit|attack|punch|kick|fight(?!\s+\S)|smash|bonk)\b/i.test(t)) return wait("hit", 1.2) ? undefined : this.hit(key, name, this.dice() < 0.12 ? 8 : 1 + Math.floor(this.dice() * 3));
     if (this.vote && /^!?[12]$/.test(t)) { this.vote.votes.set(key, +t.at(-1)); return this.tell(); }
+    const parts = this.split(t); if (parts.length > 1 || (parts[0] && parts[0] !== t)) { this.quiet = now; parts.slice(1).forEach((p) => this.wait({ platform, user, text: p, mod, as: key }, key)); return this.message({ platform, user, text: parts[0], mod, as: key }); }
     const m = t.match(/^!\s*([a-z0-9]+)\b\s*(.*)$/i); if (!m) return; this.quiet = now;
+    const hold = (cmd) => { if (this.wait({ platform, user, text: t, mod, as: key }, key)) { this.log("held", { ask: cmd, viewer, platform }); this.send({ type: "nope", soft: true, user: name, text: "GOT IT. YOU ARE NEXT", tip: "RIGHT AFTER THIS ROUND" }); } else drop("a game is on", cmd); };
     const typed = plain(m[1]), rest = m[2], cmd = typed === "8ball" ? "ball" : Object.hasOwn(ALIASES, typed) ? ALIASES[typed] : typed;
     if (cmd === "fight") return this.fight(rest, { key, name, viewer, platform, drop });
     if (cmd === "clip") { if (wait("clip", 45) || !this.clip) return; this.log("clip", { viewer, platform }); return this.clip({ why: "viewer", text: `${name} called this moment`, user: name }); }
@@ -98,23 +104,25 @@ export class Chat {
     if (BOTS.has(cmd)) return;
     const who = { key, name, viewer, platform, drop };
     if (cmd === "make") {
-      const s = rest.match(/^!?\s*([a-z0-9]+)\s*(?:=|:|\bis\b|\bmeans\b)\s*(.+)$/i); if (!s) return rest.trim().split(/\s+/).length > 1 ? this.scene(rest, who) : undefined;
+      const s = rest.match(/^!?\s*([a-z0-9]+)\s*(?:=|:|\bis\b|\bmeans\b)\s*(.+)$/i); if (!s) return rest.trim().split(/\s+/).length > 1 ? this.scene(rest, who) : wait("hint", 10) ? undefined : this.send({ type: "nope", soft: true, user: name, text: "TELL ME WHAT IT DOES", tip: "!MAKE DOOM IS HUGE THEN NUKE" });
       return this.make(plain(s[1]), s[2], who, mod);
     }
     if (["scene", "do", "movie", "story", "show"].includes(cmd)) return this.scene(rest, who);
     if (Object.hasOwn(this.memory.made, cmd)) { const m = this.memory.made[cmd]; if (wait("combo", 2) || now < (this.used.get(`made|${cmd}`) || 0)) return drop("too soon", cmd); this.used.set(`made|${cmd}`, now + 4000); this.log("made", { made: cmd, viewer, platform }); return this.play(m.scene, key, name, cmd); }
+    if (Object.hasOwn(COMMANDS, cmd) && TELLS.test(rest) && t.split(/\s+/).length >= 4 && !this.combo(t)) return this.scene(t.replace(/^!\s*/, ""), who);
     const mix = this.combo(t); if (mix) return wait("combo", 2) ? drop("too soon", "combo") : (this.log("combo", { combo: mix.steps.map((s) => s.words.join("+")).join(","), viewer, platform }), this.play(mix, key, name));
     if (["become", "be", "turn", "turninto", "draw"].includes(cmd)) return this.wish(rest, { key, now, name, viewer, platform, drop });
-    if (["flap", "hit", "attack"].includes(cmd)) return this.game ? undefined : this.begin(cmd === "flap" ? "flappy" : "boss", key, name, drop);
-    if (["flappy", "flappybird", "bird"].includes(cmd)) return this.begin("flappy", key, name, drop);
-    if (["boss", "bossfight"].includes(cmd)) return this.begin("boss", key, name, drop);
+    if (["flap", "hit", "attack"].includes(cmd)) return this.game ? undefined : this.begin(cmd === "flap" ? "flappy" : "boss", key, name, drop, hold);
+    if (["flappy", "flappybird", "bird"].includes(cmd)) return this.begin("flappy", key, name, drop, hold);
+    if (["boss", "bossfight"].includes(cmd)) return this.begin("boss", key, name, drop, hold);
     if (["ask", "say", "question"].includes(cmd)) return this.ask(rest, { key, name, viewer, platform, drop, wait });
     const own = Object.hasOwn(COMMANDS, cmd) && COMMANDS[cmd], special = ["random", "chaos", "slots", "ball"].includes(cmd), known = !own && Object.hasOwn(this.memory.dreams, cmd) && this.memory.dreams[cmd];
     if (!own && !special && !known && t.split(/\s+/).length >= 4 && cmd !== "imagine") return this.scene(t.replace(/^!\s*/, ""), who);
     if (!own && !special && !known) return this.dream(cmd === "imagine" ? rest : `${m[1]} ${rest}`, { key, name, viewer, platform, drop }, cmd === "imagine" ? null : cmd);
     const secs = own ? (["full", "act"].includes(own.group) ? own.wait / 2 : Math.min(2, own.wait)) : { random: 1, chaos: 15, slots: 3, ball: 3 }[cmd] ?? 3;
     if (now < (this.used.get(cmd) || 0) || now < (this.used.get(`any|${key}`) || 0) || now < (this.used.get("any") || 0)) return drop("too soon", cmd);
-    if (g && (own?.group === "full" || own?.group === "cam" || cmd === "chaos" || (known && g.k === "flappy"))) return drop("a game is on", cmd);
+    if (g?.k === "fight" && g.host && (own?.group === "full" || own?.group === "cam" || cmd === "chaos")) this.stopGame(); // the house gives way
+    if (this.game && (own?.group === "full" || own?.group === "cam" || cmd === "chaos" || (known && g.k === "flappy"))) return hold(cmd);
     const flash = ["boom", "nuke", "lightning"].includes(cmd); if (flash && now < (this.used.get("flash") || 0)) return drop("too soon", cmd); if (flash) this.used.set("flash", now + 8000);
     this.used.set(cmd, now + secs * 1000); this.used.set(`any|${key}`, now + 1000); this.used.set("any", now + 150); this.log("effect", { effect: cmd, viewer, platform });
     this.score(key, name, 1, 5);
@@ -126,10 +134,36 @@ export class Chat {
     else this.effect(own.name, name);
     this.tell();
   }
+  /** Several commands in one message, one by one: the first five, each once. Combos and !make stay whole, and words of a wish that got a "!" by accident lose it. */
+  split(t) {
+    if (!/^!/.test(t) || !/\s!\s*[a-z0-9]/i.test(t) || /^!\s*make\b/i.test(t) || this.combo(t)) return [t];
+    const all = [...new Map(t.split(/\s+(?=!\s*[a-z0-9])/i).map((p) => p.trim()).map((p) => [plain(p), p])).values()], bare = (p) => /^!\s*(?:become|be|turn|draw|scene|do|show|fight)\b\s*(?:(?:into|a|an|the|with|my)\b\s*)*$/i.test(p); if (all.length < 2) return [all[0]];
+    if (bare(all[0])) return [`!scene ${t.replace(/^!\s*[a-z0-9]+\s*/i, "").replace(/!\s*/g, "")}`];
+    const out = []; let run = [];
+    const flush = () => { while (run.length) out.push(run.splice(0, 4).join(" ")); };
+    for (const p of all) { const w = plain(p).replace(/^!\s*/, ""), c = Object.hasOwn(ALIASES, w) ? ALIASES[w] : w; if (/^(?:hit|flap|[12])$/.test(w) || (bare(p) && !/^!\s*fight/i.test(p))) continue; if (Object.hasOwn(COMMANDS, c)) run.push(p); else { flush(); out.push(p); } }
+    flush(); return out.length ? out.slice(0, 5) : [t];
+  }
+  /** Keeps a command for when the stage is free. False when there is no room. */
+  wait(m, key) { if (this.later.length >= 12 || this.later.filter((x) => x.key === key).length >= 4 || this.later.some((x) => x.key === key && x.m.text === m.text)) return false; this.later.push({ m, key, at: this.now() }); return true; }
+  release() {
+    const now = this.now(); this.later = this.later.filter((x) => now - x.at < 120000); if (!this.later.length || (this.game && !this.game.host) || this.vote || this.storm > now || now < this.sceneEnd || now < this.laterNext) return;
+    this.laterNext = now + 1500; this.message(this.later.shift().m);
+  }
+  /** Words cut at a whole word. */
+  cut(s, n) { return s.length <= n ? s : s.slice(0, n + 1).replace(/\s+\S*$/, "").slice(0, n).trim(); }
+  /** True when the artist has just refused this viewer for hate: it then looks twice. */
+  wary(key) { const d = this.doubts.get(key); return !!d && this.now() - d.at < 1200000; }
+  /** The artist saw hate that the word filter missed. One mistake is free, two cost five minutes, four the evening. */
+  doubt(key) {
+    if (!key || key === "host" || this.blocked.has(key)) return; const now = this.now(), d = this.doubts.get(key) || { n: 0, since: now }; d.n++; d.at = now; this.doubts.set(key, d); if (d.n < 2) return; const viewer = this.people.get(key), platform = key.split(":")[0];
+    this.log("doubted", { times: d.n, viewer, platform }); if (d.n >= 4) return this.ban(key, viewer, platform); if (d.n > 2) return;
+    this.muted.set(key, now + 300000); for (const [k, p] of Object.entries(this.memory.puppets)) if (p.key === key && p.at > d.since - 600000) delete this.memory.puppets[k]; this.save(); this.clear(key);
+  }
   /** Few viewers: shorter waits. */
   pace(secs) { return secs * (this.recent.size <= 5 ? 400 : 1000); }
   wish(rest, { key, now, name, viewer, platform, drop }) {
-    const ask = plain(rest).replace(/^(?:into|me|in to)\s+/, "").replace(/[^a-z0-9' -]/g, " ").replace(/\s+/g, " ").replace(/^ ?(?:a|an|the) /, "").trim().slice(0, 90).trim().replace(/^(?:me|myself)$/, "a cheerful viewer of this show");
+    const ask = this.subject(rest).replace(/^(?:me|myself)$/, "a cheerful viewer of this show");
     if (dirty(rest) || dirty(ask)) return drop("word filter", ask);
     if (ask.length < 3) return drop("too short", ask);
     if (now < (this.users.get(key) || 0) || this.queue.filter((q) => q.key === key).length >= 2) return drop("one wish at a time", ask);
@@ -210,15 +244,16 @@ export class Chat {
   }
   /** Tells the stream that a wish did not work out, without showing what was asked. Hate gets no attention at all. A new try is allowed after 3 seconds. */
   nope(key, user, error) {
+    if (/^refused/.test(error) && HATE.test(error)) return this.doubt(key);
     const soon = this.now() + 3000, k = `dream|${key}`; if (this.users.get(key) > soon) this.users.set(key, soon); if (this.used.get(k) > soon) this.used.set(k, soon);
-    if (this.blocked.has(key) || /hat(?:e|ing|red)|slur|nazi|racis|bigot|stereotyp|extremis|genocid|dictator|suicid|self.?harm/i.test(error)) return;
+    if (this.blocked.has(key) || /suicid|self.?harm/i.test(error)) return;
     const [, list] = !/^refused/.test(error) ? [0, [["THE ARTIST DROPPED THE PEN", "PLEASE ASK AGAIN"], ["THE PAINT EXPLODED", "PLEASE ASK AGAIN"]]] : WHY.find(([r]) => r.test(error));
     const [text, tip] = pick(list, this.dice); this.send({ type: "nope", user, text, tip });
   }
   async invent() {
     const i = this.ideas.find((x) => !x.busy); if (this.dreaming >= 3 || !i || !this.on) return; this.dreaming++; i.busy = true; this.tell(); this.invent(); const began = this.now();
     try {
-      const d = await (i.scene ? this.direct : this.imagine)(i.idea); if (foul(d)) throw new Error("refused");
+      const d = await (i.scene ? this.direct : this.imagine)(i.idea, this.wary(i.key)); if (foul(d)) throw new Error("refused");
       this.log("invented", { idea: i.idea, title: d.title, seconds: +((this.now() - began) / 1000).toFixed(1) });
       if (i.as) { this.memory.dreams[i.as] = d; const all = Object.keys(this.memory.dreams); if (all.length > 400) delete this.memory.dreams[all[0]]; this.save(); }
       if (i.scene) { if (!this.blocked.has(i.key) && this.ideas.includes(i)) { if (i.make) this.keep(i.make, d, i.key, i.user); this.play(i.make ? this.memory.made[i.make].scene : d, i.key, i.user, i.make); } }
@@ -236,8 +271,8 @@ export class Chat {
   }
   // ---- Games for the whole chat ----
   mvp() { return [...(this.game?.hits.values() || [])].sort((a, b) => b.n - a.n)[0]?.user; }
-  begin(k, key, name, drop) {
-    const now = this.now(); if (this.game?.k === "fight" && this.game.host) this.stopGame(); if (this.game || this.storm > now) return drop("a game is on", k);
+  begin(k, key, name, drop, hold = (x) => drop("a game is on", x)) {
+    const now = this.now(); if (this.game?.k === "fight" && this.game.host) this.stopGame(); if (this.game || this.storm > now) return hold(k);
     if (now < (this.used.get(`game|${k}`) || 0)) return drop("too soon", k);
     this.vote = null; this.score(key, name, 2, 0); this.log("game", { game: k });
     if (k === "flappy") { this.game = { k, hits: new Map(), end: now + 240000 }; this.effect("home", name, true); this.send({ type: "bird", user: name }); }
@@ -257,7 +292,7 @@ export class Chat {
     if (this.working >= 2 || !this.on) return;
     const q = this.queue.filter((x) => x.puppet || x.drawing).length < 3 && this.queue.find((x) => !x.puppet && !x.drawing); if (!q) return;
     this.working++; q.drawing = true; this.tell(); this.work(); const began = this.now();
-    try { const p = await this.draw(q.ask); if (dirty(p.name) || dirty(p.line)) throw new Error("refused"); q.puppet = p; this.drawn++; if (!this.blocked.has(q.key) && this.queue.includes(q)) this.keepPuppet(q.ask, p, q.key); this.note = ""; this.log("drawn", { ask: q.ask, name: p.name, seconds: +((this.now() - began) / 1000).toFixed(1) }); }
+    try { const p = await this.draw(q.ask, this.wary(q.key)); if (dirty(p.name) || dirty(p.line)) throw new Error("refused"); q.puppet = p; this.drawn++; if (!this.blocked.has(q.key) && this.queue.includes(q)) this.keepPuppet(q.ask, p, q.key); this.note = ""; this.log("drawn", { ask: q.ask, name: p.name, seconds: +((this.now() - began) / 1000).toFixed(1) }); }
     catch (x) { this.log(/refused/.test(x.message) ? "refused" : "failed", { ask: q.ask, error: x.message.slice(0, 160) }); this.queue = this.queue.filter((y) => y !== q); this.nope(q.key, q.user, x.message); this.note = /refused/.test(x.message) ? `The artist refused "${q.ask}".` : `Could not draw "${q.ask}": ${x.message.slice(0, 120)}`; if (!/refused/.test(x.message)) await new Promise((r) => setTimeout(r, 3000)); }
     q.drawing = false; this.working--; this.tell(); this.work();
   }
@@ -267,7 +302,7 @@ export class Chat {
     for (const [k, t] of this.recent) if (now - t > 300000) this.recent.delete(k);
     if (this.storm > now) { this.chaos = 100 * (this.storm - now) / 20000; if (now > this.stormNext) { this.stormNext = now + 1600; this.effect(pick(WILD.filter((c) => c !== "lightning"), this.dice), "CHAOS", true); } } else this.chaos = Math.max(0, this.chaos - 0.35 * gone);
     if (Math.floor(now / 1000) !== this.second) { this.second = Math.floor(now / 1000); if (this.used.size > 5000) for (const [k, t] of this.used) if (t < now) this.used.delete(k); this.tell(); if (this.game?.k === "boss" && !this.game.over) this.boss(); const w = this.rpgOn && this.rpg.tick(); if (w && w !== "win" && this.rpgShown()) this.send({ type: "rpgsound", what: w }); if (w === "boss") this.log("floor", { floor: this.memory.rpg.floor, party: this.rpg.party().length }); if (this.second % 60 === 0 && this.rpg.party().length) this.save(); }
-    this.storming(); this.unlock(); this.next(); if (this.fights.length) this.bell(); this.alone(); const g = this.game;
+    this.storming(); this.unlock(); this.release(); this.next(); if (this.fights.length) this.bell(); this.alone(); const g = this.game;
     if (g?.k === "fight") return this.round(g, now);
     if (g) {
       if (now < g.end) return;
@@ -286,12 +321,12 @@ export class Chat {
     if (ready.length >= 2 && this.recent.size >= this.voteFrom) { this.vote = { a: ready[0], b: ready[1], votes: new Map(), end: now + 10000 }; this.tell(); }
     else if (ready.length) this.show(ready[0]);
   }
-  show(q) { this.log("stage", { ask: q.ask, name: q.puppet.name, waited: +((this.now() - q.at) / 1000).toFixed(1) }); this.queue = this.queue.filter((x) => x !== q); this.last = this.now(); this.stage = { name: q.puppet.name, user: q.user, key: q.key, ask: q.ask, puppet: q.puppet }; this.send({ type: "puppet", puppet: q.puppet, user: q.user }); this.tell(); this.work(); }
+  show(q) { this.fair = false; this.shownAt = this.now(); this.log("stage", { ask: q.ask, name: q.puppet.name, waited: +((this.now() - q.at) / 1000).toFixed(1) }); this.queue = this.queue.filter((x) => x !== q); this.last = this.now(); this.stage = { name: q.puppet.name, user: q.user, key: q.key, ask: q.ask, puppet: q.puppet }; this.send({ type: "puppet", puppet: q.puppet, user: q.user }); this.tell(); this.work(); }
   /** A skipped drawing is forgotten, so it cannot come back by itself. */
   skip() { const a = this.stage?.ask; if (a && Object.hasOwn(this.memory.puppets, a)) { delete this.memory.puppets[a]; this.save(); } if (this.game?.k === "fight") this.stopGame(); this.log("skip", { name: this.stage?.name }); this.last = this.now() - (this.turn - 2) * 1000; if (this.stage) { this.stage = null; this.send({ type: "back" }); } this.tell(); }
   command(c) {
     if (c.do === "bird") return this.bird(Math.max(0, Math.floor(+c.score) || 0));
-    if (c.do === "calm") { this.storm = 0; this.chaos = 0; this.ideas = []; this.scenes = []; this.sceneEnd = 0; this.send({ type: "scene", scene: null }); this.stopGame(); this.fights = []; this.raids = []; this.effect("home", "", true); return this.tell(); }
+    if (c.do === "calm") { this.storm = 0; this.chaos = 0; this.ideas = []; this.scenes = []; this.later = []; this.sceneEnd = 0; this.send({ type: "scene", scene: null }); this.stopGame(); this.fights = []; this.raids = []; this.effect("home", "", true); return this.tell(); }
     if (["on", "turn", "rpg", "drop", "block", "blockstage"].includes(c.do)) this.log("control", { do: c.do, value: c.value });
     if (c.do === "on") { this.on = !!c.value; if (!this.on) this.vote = null; else this.work(); }
     if (c.do === "turn") this.turn = Math.max(5, Math.min(300, +c.value || 10));
@@ -299,7 +334,7 @@ export class Chat {
     if (c.do === "try") return this.happening({ platform: "test", kind: c.value, user: "TEST VIEWER", count: { raid: 12, gift: 5, cheer: 100 }[c.value] });
     if (c.do === "rpg") { this.rpgOn = !!c.value; this.rpgUntil = this.rpgOn ? this.now() + 15000 : 0; this.keepRpg?.(this.rpgOn); }
     if (c.do === "skip") return this.skip();
-    if (c.do === "pardon") { this.blocked.clear(); this.strikes.clear(); this.muted.clear(); this.banned = 0; this.log("control", { do: "pardon" }); }
+    if (c.do === "pardon") { this.blocked.clear(); this.strikes.clear(); this.doubts.clear(); this.muted.clear(); this.banned = 0; this.log("control", { do: "pardon" }); }
     const q = this.queue.find((x) => x.id === c.id);
     if (q && (c.do === "drop" || c.do === "block")) { if (c.do === "block") this.blocked.add(q.key); delete this.memory.puppets[q.ask]; this.queue = this.queue.filter((x) => x !== q && (c.do !== "block" || x.key !== q.key)); if (this.vote && (this.vote.a === q || this.vote.b === q)) this.vote = null; }
     if (c.do === "blockstage" && this.stage) { this.blocked.add(this.stage.key); return this.skip(); }
@@ -333,13 +368,20 @@ export function parseTwitch(line) {
   const tags = Object.fromEntries((m[1] || "").split(";").map((t) => t.split("="))), name = tags["display-name"] || m[2];
   return { platform: "twitch", user: name, text: m[3], mod: tags.mod === "1" || /broadcaster/.test(tags.badges || ""), ...(+tags.bits > 0 ? { bits: +tags.bits } : {}) };
 }
-export function parseRelay(e) { // from kick-relay.ps1; its YouTube messages are left out
+/** A YouTube chat message, as YouTube's own chat page gets it. */
+function parseYouTube(d) {
+  const r = d?.addChatItemAction?.item, m = r?.liveChatTextMessageRenderer || r?.liveChatPaidMessageRenderer; if (!m) return null;
+  const text = (m.message?.runs || []).map((x) => typeof x.text === "string" ? x.text : typeof x.emoji?.shortcuts?.[0] === "string" ? " " : typeof x.emoji?.emojiId === "string" ? x.emoji.emojiId : "").join("");
+  return { platform: "youtube", user: String(m.authorName?.simpleText || "").replace(/^@/, ""), text, mod: (m.authorBadges || []).some((b) => ["OWNER", "MODERATOR"].includes(b.liveChatAuthorBadgeRenderer?.icon?.iconType)), id: m.id, at: Math.floor(+m.timestampUsec / 1000) || 0 };
+}
+export function parseRelay(e) { // from the helper program
   let d; try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return null; }
+  if (e.event === "yt.action") return parseYouTube(d);
   if (/ChatMessageEvent$/.test(e.event)) return { platform: "kick", user: d.sender?.username, text: String(d.content || ""), mod: (d.sender?.identity?.badges || []).some((b) => ["broadcaster", "moderator"].includes(b.type)) };
   return null;
 }
 /** Twitch needs only a channel name. Kick needs a small helper program that offers its messages at /kick?since=N (see README). */
-export function listen(chat, { twitch: channel, kickRelay: relay, kickRelayStart: helper } = {}) {
+export function listen(chat, { twitch: channel, kickRelay: relay, kickRelayStart: helper, youtube } = {}) {
   channel = process.env.MIC_TWITCH || channel || ""; if (process.env.MIC_RELAY) { relay = process.env.MIC_RELAY; helper = null; }
   const set = (k, v) => { if (chat.status[k] !== v) { chat.status[k] = v; console.log(`Chat: ${k} ${v}`); chat.tell(); } };
   let socket = null;
@@ -352,15 +394,17 @@ export function listen(chat, { twitch: channel, kickRelay: relay, kickRelayStart
     w.onerror = () => {}; w.onclose = () => { clearInterval(pulse); if (w !== socket) return; set("twitch", "reconnecting"); setTimeout(() => { if (w === socket) twitch(Math.min(30000, wait * 2)); }, wait); };
   };
   twitch();
-  let since = -1, tried = false;
+  let since = -1, tried = false; const seen = new Set(); // YouTube repeats its last messages when the helper reconnects
+  const fresh = (m) => { if (m.platform !== "youtube") return true; if (youtube === false || (m.at && Date.now() - m.at > 120000) || seen.has(m.id)) return false; if (m.id) seen.add(m.id); if (seen.size > 2000) seen.delete(seen.values().next().value); return true; };
   const poll = async () => {
     try {
       const j = await (await fetch(`${relay}/kick?since=${since}`, { signal: AbortSignal.timeout(4000) })).json();
       set("kick", j.status === "live" ? "connected" : j.status);
-      if (since >= 0) for (const e of j.events) { const m = parseRelay(e); if (m) chat.message(m); else { const h = parseKickEvent(e); if (h) chat.happening(h); } }
+      if (since >= 0) for (const e of j.events) { const m = parseRelay(e); if (m) { if (fresh(m)) chat.message(m); } else { const h = parseKickEvent(e); if (h) chat.happening(h); } }
+      if (youtube !== false && j.youtube) set("youtube", j.youtube === "live" ? "connected" : j.youtube);
       since = j.seq;
     } catch {
-      set("kick", "off");
+      set("kick", "off"); if (chat.status.youtube) set("youtube", "off");
       if (!tried && helper && existsSync(helper)) { tried = true; console.log("Chat: starting your Kick relay."); spawn("cmd", ["/c", helper], { cwd: dirname(helper), stdio: "ignore", detached: true, windowsHide: true }).unref(); }
     }
     setTimeout(poll, 250);

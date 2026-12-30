@@ -27,6 +27,10 @@ Keep the Chrome tab open while you stream: the game runs in it. "Restart from po
 
 Kick has no simple public way to read chat, so it needs a helper program of your own. Put its address in `config.json` as `"kickRelay": "http://localhost:8788"`. It has to answer `GET /kick?since=N` with `{"seq": 12, "status": "live", "events": [{"event": "ChatMessageEvent", "data": "{\"content\": \"!nuke\", \"sender\": {\"username\": \"someone\"}}"}]}`: the events after number N. `since=-1` only asks for the newest number.
 
+### YouTube
+
+The same helper can pass on YouTube live chat: add `"youtube": "live"` (or `"offline"`) to its answer, and events `{"event": "yt.action", "data": "..."}` with one action from YouTube's own chat page (`addChatItemAction`) as text. `"youtube": false` in `config.json` ignores YouTube.
+
 ### Before you go live
 
 - Strangers decide what is on your screen. There is a hate filter and the AI has rules, but **no filter is perfect**. Keep a hand on "Skip and block" and "Pause chat".
@@ -44,11 +48,12 @@ Kick has no simple public way to read chat, so it needs a helper program of your
 - `!make doom is huge then nuke` (or a description) saves a new command, `!doom`. It belongs to its maker, ten each. `!forget doom` deletes it (its maker or a moderator).
 - Idle RPG (`rpg.mjs`, `web/quest.js`): `!join knight` (or wizard, archer, healer). One party climbs floors by itself, once a second, with a boss on every fifth. `!hero`, `!sword`, `!armor`, `!special`. It is off until you press "Idle RPG" on the control page, or you or a moderator type `!rpg on` (`!rpg off` hides it again). It fills the screen after 40 seconds without a command, or for 20 seconds after `!rpg`. Heroes are kept in `kept.json` and earn gold for up to 8 hours while their viewer is away.
 - `!flappy`, then `!flap`: the whole chat is one bird. It sinks slowly because viewers see the stream late. The record is kept.
-- `!fight shrek vs a sad toaster`: both are drawn, then `1` or `2` hits for a side. One name fights whoever is on stage, no name brings two old friends. The winner takes the stage. Drawings are kept in `kept.json`, so asking again is instant; a skipped one is forgotten.
+- `!fight shrek vs a sad toaster`: both are drawn, then `1` or `2` hits for a side. One name fights whoever is on stage, no name brings two old friends. A fight takes at most half a minute, and fights and new characters take turns. The winner takes the stage. Drawings are kept in `kept.json`, so asking again is instant; a skipped one is forgotten.
 - Chat goal: 50 commands together unlock a big show, then the goal grows. Follows, subs and raids fill it faster.
 - `!clip` saves the last seconds (see below).
 - `!boss`, then `!hit`: 75 seconds, its health grows with the number of players.
 - `!ask` a question, `!8ball`, `!slots`, `!random`, `!chaos`.
+- Several commands in one message are played one by one, the first five. A command that a game blocks is kept and comes right after it.
 - Commands fill the chaos meter. When it is full there is a 20 second meltdown. It fills more slowly when many people play.
 - Moderators: `!skip`. On the control page: "Stop all effects", skip, block, pause.
 
@@ -56,7 +61,7 @@ Common commands of other bots (`!discord`, `!lurk`, `!uptime` ...) are ignored: 
 
 - Settings are in `config.json`, made by the control page: `twitch`, `rom` (path of the game file), `kickRelay`, `kickRelayStart` (a program that starts the helper). `MIC_TWITCH`, `MIC_ROM`, `MIC_RELAY` and `MIC_NO_CHAT=1` go first.
 - A drawing takes about 9 seconds and stays for at least 10. One wish per viewer per 12 seconds (5 while five or fewer people play), twelve waiting, at most three drawn ahead. One invented effect per viewer per 10 seconds (4 in a small chat), one question per 8 seconds. An effect per viewer every second. At least 8 seconds between flashes that chat asks for.
-- Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. The first time a viewer is ignored for five minutes, the second time locked out with everything they made, until "Let ... back in" on the control page. The message is written to `logs/` so that a mistake of the filter can be found. The artist refuses hidden hate, sexual requests, politics and anything mean about real people as a second check. Friendly cartoons of real people are fine, and known characters come out as off-brand parodies. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
+- Hate: `filter.mjs` looks at every message, name, wish, drawing and AI answer for slurs (also spelled with numbers, gaps, stars, foreign letters or backwards), hate symbols and hostility towards groups of people. The first time a viewer is ignored for five minutes, the second time locked out with everything they made, until "Let ... back in" on the control page. The message is written to `logs/` so that a mistake of the filter can be found. When the artist refuses two wishes of one viewer as hidden hate, that also costs five minutes, and four cost the evening; after the first it looks more closely at what that viewer asks. The artist refuses hidden hate, sexual requests, politics and anything mean about real people as a second check. Friendly cartoons of real people are fine, and known characters come out as off-brand parodies. No filter is perfect: keep a hand on "Skip and block". It covers this game only, not a chat box or alerts from other programs on the stream.
 - Wishes come from strangers, so Codex runs with its tools, connected apps and personal settings switched off, and an answer that used any tool is thrown away.
 
 ## Follows, subs and raids
@@ -65,7 +70,7 @@ Twitch announces subs, gift subs, bits and raids in chat, so they work without a
 
 ## When nobody types
 
-After 40 quiet seconds the show goes on by itself: old characters come back, two of them fight, Mario complains. This uses no AI. "Quiet-time fun" on the control page switches it off.
+After 40 quiet seconds the show goes on by itself: old characters come back, two of them fight, Mario complains. This uses no AI, and it stops as soon as somebody's wish is ready. "Quiet-time fun" on the control page switches it off.
 
 ## Clips
 
